@@ -22,3 +22,13 @@ export function deleteReceiptImage(uri: string | null) {
     // Si no se puede borrar no es grave: solo ocupa espacio.
   }
 }
+
+export function isPdf(uri: string | null): boolean {
+  return !!uri && /\.pdf($|\?)/i.test(uri);
+}
+
+/** En el teléfono el comprobante se abre en la pantalla de la app. */
+export async function openReceipt(uri: string) {
+  const { router } = await import('expo-router');
+  router.push({ pathname: '/boleta', params: { uri } });
+}

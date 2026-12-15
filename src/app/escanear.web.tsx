@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 
 import { Button, Card, Screen, T } from '@/components/ui';
+import { goBack } from '@/lib/nav';
 import { notify } from '@/lib/dialog';
 import { parseTimbre, TimbreData } from '@/lib/receipt';
 import { setScanResult } from '@/lib/scan-store';
@@ -18,7 +19,29 @@ export default function ScanScreenWeb() {
 
   const handle = async (res: ImagePicker.ImagePickerResult) => {
     if (res.canceled || !res.assets[0]) return;
-    const uri = res.assets[0].uri;
+    await process(res.assets[0].uri);
+  };
+
+  /** Elegir cualquier archivo: foto o PDF (por ejemplo, la boleta que llegó por correo). */
+  const pickFile = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*,application/pdf';
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const uri = URL.createObjectURL(file);
+      if (file.type === 'application/pdf') {
+        setScanResult({ timbre: null, imageUri: uri });
+        goBack();
+        return;
+      }
+      await process(uri);
+    };
+    input.click();
+  };
+
+  const process = async (uri: string) => {
     setBusy(true);
     let timbre: TimbreData | null = null;
     try {
@@ -37,7 +60,7 @@ export default function ScanScreenWeb() {
       );
     }
     setScanResult({ timbre, imageUri: uri });
-    router.back();
+    goBack();
   };
 
   return (
@@ -67,6 +90,10 @@ export default function ScanScreenWeb() {
               handle(await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 }))
             }
           />
+          <Button title="Subir archivo (foto o PDF)" icon="document-attach" kind="secondary" onPress={pickFile} />
+          <T variant="caption">
+            Con un PDF se guarda el archivo, pero el monto y la fecha hay que escribirlos a mano.
+          </T>
         </>
       )}
     </Screen>

@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useDb as useSQLiteContext } from '@/db/provider';
+import { goBack } from '@/lib/nav';
 import { confirmAction, notify } from '@/lib/dialog';
 import { useEffect, useState } from 'react';
 import {} from 'react-native';
@@ -63,7 +64,7 @@ export default function BillScreen() {
       editingId,
     );
     await scheduleDueReminder('bill', savedId, name.trim(), day);
-    router.back();
+    goBack();
   };
 
   const remove = () => {
@@ -71,7 +72,7 @@ export default function BillScreen() {
     confirmAction('Quitar cuenta', 'Los pagos ya registrados se mantienen.', 'Quitar', async () => {
           await archiveBill(db, editingId);
           await cancelDueReminder('bill', editingId);
-          router.back();
+          goBack();
         });
   };
 

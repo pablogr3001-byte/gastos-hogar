@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Screen, T } from '@/components/ui';
+import { goBack } from '@/lib/nav';
 import { notify } from '@/lib/dialog';
 import { useTheme } from '@/hooks/use-theme';
 import { parseTimbre, TimbreData } from '@/lib/receipt';
@@ -25,7 +26,7 @@ export default function ScanScreen() {
 
   const finish = (timbre: TimbreData | null, imageUri: string | null) => {
     setScanResult({ timbre, imageUri });
-    router.back();
+    goBack();
   };
 
   const onScanned = async (r: BarcodeScanningResult) => {

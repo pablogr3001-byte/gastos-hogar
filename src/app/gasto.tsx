@@ -23,11 +23,12 @@ import {
   PAYMENT_METHODS,
   saveExpense,
 } from '@/db/queries';
+import { goBack } from '@/lib/nav';
 import { confirmAction, notify } from '@/lib/dialog';
 import { useTheme } from '@/hooks/use-theme';
 import { formatCLP, formatDate, parseCLP, toISODate } from '@/lib/format';
 import { categoryNameFromKeywords, docTypeName, formatRut } from '@/lib/receipt';
-import { deleteReceiptImage, storeReceiptImage } from '@/lib/receipt-storage';
+import { deleteReceiptImage, isPdf, openReceipt, storeReceiptImage } from '@/lib/receipt-storage';
 import { takeScanResult } from '@/lib/scan-store';
 
 type Params = { id?: string; billId?: string; installmentId?: string };
@@ -165,7 +166,8 @@ export default function ExpenseScreen() {
   const itemsTotal = items.reduce((s, i) => s + (i.total || 0), 0);
 
   const save = async () => {
-    const value = parseCLP(amount);
+    // Si no escribió el monto pero sí los precios de los productos, usar la suma.
+    const value = amount.trim() === '' && itemsTotal > 0 ? itemsTotal : parseCLP(amount);
     if (!value || value <= 0) {
       notify('Falta el monto', 'Ingresa cuánto pagaste.');
       return;
@@ -178,8 +180,9 @@ export default function ExpenseScreen() {
     if (receiptUri && !receiptUri.includes('/boletas/') && !receiptUri.startsWith('data:image/jpeg')) {
       try {
         storedUri = await storeReceiptImage(receiptUri);
-      } catch {
-        storedUri = receiptUri;
+      } catch (e) {
+        notify('No se pudo guardar el comprobante', `${e instanceof Error ? e.message : e} Quítalo o prueba con otra foto.`);
+        return;
       }
     }
     await saveExpense(
@@ -200,7 +203,7 @@ export default function ExpenseScreen() {
       },
       editingId,
     );
-    router.back();
+    goBack();
   };
 
   const remove = () => {
@@ -208,7 +211,7 @@ export default function ExpenseScreen() {
     confirmAction('Eliminar gasto', '¿Seguro? Esta acción no se puede deshacer.', 'Eliminar', async () => {
           await deleteExpense(db, editingId);
           deleteReceiptImage(receiptUri);
-          router.back();
+          goBack();
         });
   };
 
@@ -222,11 +225,18 @@ export default function ExpenseScreen() {
       {receiptUri ? (
         <Card>
           <Row style={{ alignItems: 'flex-start' }}>
-            <Pressable onPress={() => router.push({ pathname: '/boleta', params: { uri: receiptUri } })}>
-              <Image source={{ uri: receiptUri }} style={{ width: 72, height: 96, borderRadius: 8 }} contentFit="cover" />
+            <Pressable onPress={() => openReceipt(receiptUri)} accessibilityLabel="Ver comprobante">
+              {isPdf(receiptUri) ? (
+                <View style={{ width: 72, height: 96, borderRadius: 8, borderWidth: 1, borderColor: t.border, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="document-text" size={32} color={t.danger} />
+                  <T variant="caption">PDF</T>
+                </View>
+              ) : (
+                <Image source={{ uri: receiptUri }} style={{ width: 72, height: 96, borderRadius: 8 }} contentFit="cover" />
+              )}
             </Pressable>
             <View style={{ flex: 1, gap: 2 }}>
-              <T style={{ fontWeight: '600' }}>{docType ? docTypeName(docType) : 'Foto del comprobante'}</T>
+              <T style={{ fontWeight: '600' }}>{docType ? docTypeName(docType) : isPdf(receiptUri) ? 'Comprobante PDF' : 'Foto del comprobante'}</T>
               {rut ? <T variant="caption">RUT {formatRut(rut)}</T> : null}
               {folio ? <T variant="caption">Folio {folio}</T> : null}
               {!rut ? <T variant="caption">Completa los datos a mano.</T> : null}
@@ -279,6 +289,11 @@ export default function ExpenseScreen() {
           <T variant="subtitle">Detalle de la compra</T>
           {items.length > 0 && <T variant="caption">Suma {formatCLP(itemsTotal)}</T>}
         </Row>
+        {itemsTotal > 0 && parseCLP(amount) !== itemsTotal && (
+          <Pressable onPress={() => setAmount(String(itemsTotal))}>
+            <T style={{ color: t.primary }}>Usar la suma como monto ({formatCLP(itemsTotal)})</T>
+          </Pressable>
+        )}
         <T variant="caption">Opcional. Sirve para buscar después qué compraste.</T>
         {items.map((it, i) => (
           <Row key={i}>
