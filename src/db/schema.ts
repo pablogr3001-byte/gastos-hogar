@@ -17,6 +17,7 @@ export const DEFAULT_CATEGORIES: SeedCategory[] = [
   { name: 'Feria', group: 'Alimentación', icon: 'nutrition', color: '#43A047' },
   { name: 'Pan', group: 'Alimentación', icon: 'pizza', color: '#A1887F' },
   { name: 'Combustible', group: 'Transporte', icon: 'car', color: '#455A64' },
+  { name: 'TAG / Peajes', group: 'Transporte', icon: 'speedometer', color: '#F57C00' },
   { name: 'Cuota vehículo', group: 'Transporte', icon: 'car-sport', color: '#546E7A' },
   { name: 'Cuotas en tiendas', group: 'Compromisos', icon: 'card', color: '#5C6BC0' },
   { name: 'Imprevistos', group: 'Otros', icon: 'alert-circle', color: '#C0392B' },
@@ -107,6 +108,16 @@ const MIGRATIONS: string[] = [
     SELECT 'Telefonía móvil', 'Cuentas del hogar', 'phone-portrait', '#00897B',
            COALESCE((SELECT sort FROM categories WHERE name = 'Internet'), 0) + 1
     WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name = 'Telefonía móvil');
+  `,
+  // Versión 4: categoría TAG / Peajes, después de Combustible (solo si no existe)
+  `
+  UPDATE categories SET sort = sort + 1
+    WHERE sort > (SELECT sort FROM categories WHERE name = 'Combustible')
+    AND NOT EXISTS (SELECT 1 FROM categories WHERE name = 'TAG / Peajes');
+  INSERT INTO categories (name, grp, icon, color, sort)
+    SELECT 'TAG / Peajes', 'Transporte', 'speedometer', '#F57C00',
+           COALESCE((SELECT sort FROM categories WHERE name = 'Combustible'), 0) + 1
+    WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name = 'TAG / Peajes');
   `,
 ];
 

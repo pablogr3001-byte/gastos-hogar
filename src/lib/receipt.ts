@@ -68,6 +68,7 @@ export function formatRut(rut: string): string {
 
 /** Palabras clave de comercios chilenos frecuentes -> nombre de categoría por defecto. */
 const KEYWORDS: [RegExp, string][] = [
+  [/\btag\b|peaje|autopista|costanera|vespucio|autopase|ruta 68|ruta del|pase diario|v[ií]a ?exclusiva/i, 'TAG / Peajes'],
   [/copec|shell|aramco|petrobras|terpel|enex/i, 'Combustible'],
   [/l[ií]der|jumbo|unimarc|tottus|santa isabel|acuenta|ekono|alvi|mayorista|supermercado/i, 'Supermercado'],
   [/enel|cge|chilquinta|saesa|frontel|luz/i, 'Luz'],
