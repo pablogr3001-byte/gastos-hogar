@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDb as useSQLiteContext } from '@/db/provider';
+import { confirmAction, notify } from '@/lib/dialog';
 import { useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+import {} from 'react-native';
 
 import { CategoryPicker } from '@/components/category-picker';
 import { DateField } from '@/components/date-field';
@@ -53,15 +54,15 @@ export default function InstallmentScreen() {
   const save = async () => {
     const day = parseInt(dueDay, 10);
     if (!name.trim() || !categoryId) {
-      Alert.alert('Faltan datos', 'Escribe qué compraste y elige la categoría.');
+      notify('Faltan datos', 'Escribe qué compraste y elige la categoría.');
       return;
     }
     if (!(n > 0) || !(value > 0)) {
-      Alert.alert('Faltan datos', 'Ingresa el número de cuotas y el valor de cada cuota.');
+      notify('Faltan datos', 'Ingresa el número de cuotas y el valor de cada cuota.');
       return;
     }
     if (!(day >= 1 && day <= 31)) {
-      Alert.alert('Día de pago', 'Ingresa un día entre 1 y 31.');
+      notify('Día de pago', 'Ingresa un día entre 1 y 31.');
       return;
     }
     const savedId = await saveInstallment(
@@ -83,18 +84,11 @@ export default function InstallmentScreen() {
 
   const remove = () => {
     if (!editingId) return;
-    Alert.alert('Quitar compra en cuotas', 'Los pagos ya registrados se mantienen.', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Quitar',
-        style: 'destructive',
-        onPress: async () => {
+    confirmAction('Quitar compra en cuotas', 'Los pagos ya registrados se mantienen.', 'Quitar', async () => {
           await archiveInstallment(db, editingId);
           await cancelDueReminder('installment', editingId);
           router.back();
-        },
-      },
-    ]);
+        });
   };
 
   return (

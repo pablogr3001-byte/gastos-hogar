@@ -1,15 +1,14 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
-import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';
 
-import { DATABASE_NAME, migrateDb } from '@/db/schema';
+import { DatabaseProvider } from '@/db/provider';
 
 export default function RootLayout() {
   const scheme = useColorScheme();
   return (
     <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDb}>
+      <DatabaseProvider>
         <Stack screenOptions={{ headerBackTitle: 'Volver' }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="gasto" options={{ presentation: 'modal', title: 'Gasto' }} />
@@ -18,7 +17,7 @@ export default function RootLayout() {
           <Stack.Screen name="escanear" options={{ title: 'Escanear boleta' }} />
         </Stack>
         <StatusBar style="auto" />
-      </SQLiteProvider>
+      </DatabaseProvider>
     </ThemeProvider>
   );
 }

@@ -1,12 +1,12 @@
 import { useFocusEffect } from 'expo-router';
-import { File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDb as useSQLiteContext } from '@/db/provider';
 import { useCallback, useState } from 'react';
-import { Alert, Switch } from 'react-native';
+import { Switch } from 'react-native';
 
 import { Button, Card, CategoryIcon, Field, Row, Screen, T } from '@/components/ui';
 import { addCategory, Category, exportCSV, listCategories, updateCategory } from '@/db/queries';
+import { notify, promptText } from '@/lib/dialog';
+import { shareTextFile } from '@/lib/share-file';
 import { useTheme } from '@/hooks/use-theme';
 import { toISODate } from '@/lib/format';
 
@@ -38,27 +38,20 @@ export default function SettingsScreen() {
   };
 
   const rename = (c: Category) => {
-    Alert.prompt?.('Renombrar categoría', undefined, async (v) => {
-      if (v?.trim()) {
+    promptText('Renombrar categoría', c.name, async (v) => {
+      if (v.trim()) {
         await updateCategory(db, c.id, { name: v.trim() });
         load();
       }
-    }, 'plain-text', c.name);
+    });
   };
 
   const exportData = async () => {
     try {
       const csv = await exportCSV(db);
-      const file = new File(Paths.cache, `gastos-${toISODate(new Date())}.csv`);
-      file.create({ overwrite: true });
-      await file.write(csv);
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle: 'Exportar gastos' });
-      } else {
-        Alert.alert('Exportación lista', file.uri);
-      }
+      await shareTextFile(`gastos-${toISODate(new Date())}.csv`, csv, 'text/csv');
     } catch (e) {
-      Alert.alert('No se pudo exportar', String(e));
+      notify('No se pudo exportar', String(e));
     }
   };
 

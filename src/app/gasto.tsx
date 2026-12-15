@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDb as useSQLiteContext } from '@/db/provider';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 
 import { CategoryPicker } from '@/components/category-picker';
 import { DateField } from '@/components/date-field';
@@ -23,15 +23,11 @@ import {
   PAYMENT_METHODS,
   saveExpense,
 } from '@/db/queries';
+import { confirmAction, notify } from '@/lib/dialog';
 import { useTheme } from '@/hooks/use-theme';
 import { formatCLP, formatDate, parseCLP, toISODate } from '@/lib/format';
-import {
-  categoryNameFromKeywords,
-  deleteReceiptImage,
-  docTypeName,
-  formatRut,
-  storeReceiptImage,
-} from '@/lib/receipt';
+import { categoryNameFromKeywords, docTypeName, formatRut } from '@/lib/receipt';
+import { deleteReceiptImage, storeReceiptImage } from '@/lib/receipt-storage';
 import { takeScanResult } from '@/lib/scan-store';
 
 type Params = { id?: string; billId?: string; installmentId?: string };
@@ -143,7 +139,7 @@ export default function ExpenseScreen() {
         if (cat) setCategoryId((cur) => cur ?? cat);
         const dup = await findDuplicateReceipt(db, tb.rut, tb.folio, editingId);
         if (dup) {
-          Alert.alert(
+          notify(
             'Boleta ya registrada',
             `Esta boleta (folio ${tb.folio}) ya está guardada el ${formatDate(dup.date)} por ${formatCLP(dup.amount)}.`,
           );
@@ -171,15 +167,15 @@ export default function ExpenseScreen() {
   const save = async () => {
     const value = parseCLP(amount);
     if (!value || value <= 0) {
-      Alert.alert('Falta el monto', 'Ingresa cuánto pagaste.');
+      notify('Falta el monto', 'Ingresa cuánto pagaste.');
       return;
     }
     if (!categoryId) {
-      Alert.alert('Falta la categoría', 'Elige en qué categoría va este gasto.');
+      notify('Falta la categoría', 'Elige en qué categoría va este gasto.');
       return;
     }
     let storedUri = receiptUri;
-    if (receiptUri && !receiptUri.includes('/boletas/')) {
+    if (receiptUri && !receiptUri.includes('/boletas/') && !receiptUri.startsWith('data:image/jpeg')) {
       try {
         storedUri = await storeReceiptImage(receiptUri);
       } catch {
@@ -209,18 +205,11 @@ export default function ExpenseScreen() {
 
   const remove = () => {
     if (!editingId) return;
-    Alert.alert('Eliminar gasto', '¿Seguro? Esta acción no se puede deshacer.', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
+    confirmAction('Eliminar gasto', '¿Seguro? Esta acción no se puede deshacer.', 'Eliminar', async () => {
           await deleteExpense(db, editingId);
           deleteReceiptImage(receiptUri);
           router.back();
-        },
-      },
-    ]);
+        });
   };
 
   const updateItem = (index: number, patch: Partial<ExpenseItem>) =>

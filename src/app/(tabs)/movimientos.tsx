@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDb as useSQLiteContext } from '@/db/provider';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, ScrollView, TextInput, View } from 'react-native';
 

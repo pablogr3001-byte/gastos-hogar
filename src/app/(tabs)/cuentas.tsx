@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDb as useSQLiteContext } from '@/db/provider';
 import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 

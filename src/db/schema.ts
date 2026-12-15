@@ -1,4 +1,4 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+import type { Db as SQLiteDatabase } from '@/db/types';
 
 export const DATABASE_NAME = 'gastos.db';
 

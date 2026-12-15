@@ -3,9 +3,10 @@ import { BarcodeScanningResult, CameraView, scanFromURLAsync, useCameraPermissio
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Screen, T } from '@/components/ui';
+import { notify } from '@/lib/dialog';
 import { useTheme } from '@/hooks/use-theme';
 import { parseTimbre, TimbreData } from '@/lib/receipt';
 import { setScanResult } from '@/lib/scan-store';
@@ -50,7 +51,7 @@ export default function ScanScreen() {
       finish(null, photo?.uri ?? null);
     } catch (e) {
       setBusy(false);
-      Alert.alert('No se pudo tomar la foto', String(e));
+      notify('No se pudo tomar la foto', String(e));
     }
   };
 
@@ -70,7 +71,7 @@ export default function ScanScreen() {
       // Sin timbre legible: se adjunta solo la foto.
     }
     if (!timbre) {
-      Alert.alert(
+      notify(
         'No encontré el timbre',
         'Adjunté la foto. Completa el monto a mano o intenta con una foto más nítida del código al pie de la boleta.',
       );

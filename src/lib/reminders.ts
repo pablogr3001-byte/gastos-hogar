@@ -1,7 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-Notifications.setNotificationHandler({
+if (Platform.OS !== 'web') Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
     shouldShowList: true,
@@ -57,5 +57,6 @@ export async function scheduleDueReminder(kind: 'bill' | 'installment', id: numb
 }
 
 export async function cancelDueReminder(kind: 'bill' | 'installment', id: number) {
+  if (Platform.OS === 'web') return;
   await Notifications.cancelScheduledNotificationAsync(`${kind}-${id}`).catch(() => {});
 }

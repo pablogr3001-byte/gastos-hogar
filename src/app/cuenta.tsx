@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDb as useSQLiteContext } from '@/db/provider';
+import { confirmAction, notify } from '@/lib/dialog';
 import { useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+import {} from 'react-native';
 
 import { CategoryPicker } from '@/components/category-picker';
 import { Button, Field, Screen, T } from '@/components/ui';
@@ -48,11 +49,11 @@ export default function BillScreen() {
   const save = async () => {
     const day = parseInt(dueDay, 10);
     if (!name.trim() || !categoryId) {
-      Alert.alert('Faltan datos', 'Escribe un nombre y elige la categoría.');
+      notify('Faltan datos', 'Escribe un nombre y elige la categoría.');
       return;
     }
     if (!(day >= 1 && day <= 31)) {
-      Alert.alert('Día de vencimiento', 'Ingresa un día entre 1 y 31.');
+      notify('Día de vencimiento', 'Ingresa un día entre 1 y 31.');
       return;
     }
     const est = parseCLP(estimate);
@@ -67,18 +68,11 @@ export default function BillScreen() {
 
   const remove = () => {
     if (!editingId) return;
-    Alert.alert('Quitar cuenta', 'Los pagos ya registrados se mantienen.', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Quitar',
-        style: 'destructive',
-        onPress: async () => {
+    confirmAction('Quitar cuenta', 'Los pagos ya registrados se mantienen.', 'Quitar', async () => {
           await archiveBill(db, editingId);
           await cancelDueReminder('bill', editingId);
           router.back();
-        },
-      },
-    ]);
+        });
   };
 
   return (
