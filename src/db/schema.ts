@@ -1,0 +1,113 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+export const DATABASE_NAME = 'gastos.db';
+
+type SeedCategory = { name: string; group: string; icon: string; color: string };
+
+/** Categorías iniciales. El usuario puede renombrarlas, ocultarlas o crear nuevas. */
+export const DEFAULT_CATEGORIES: SeedCategory[] = [
+  { name: 'Luz', group: 'Cuentas del hogar', icon: 'flash', color: '#F4B400' },
+  { name: 'Agua', group: 'Cuentas del hogar', icon: 'water', color: '#3B8BEB' },
+  { name: 'Gas', group: 'Cuentas del hogar', icon: 'flame', color: '#E8710A' },
+  { name: 'Internet', group: 'Cuentas del hogar', icon: 'wifi', color: '#7E57C2' },
+  { name: 'Gastos comunes', group: 'Cuentas del hogar', icon: 'business', color: '#607D8B' },
+  { name: 'Plataformas de TV', group: 'Cuentas del hogar', icon: 'tv', color: '#D81B60' },
+  { name: 'Supermercado', group: 'Alimentación', icon: 'cart', color: '#1F7A5C' },
+  { name: 'Feria', group: 'Alimentación', icon: 'nutrition', color: '#43A047' },
+  { name: 'Pan', group: 'Alimentación', icon: 'pizza', color: '#A1887F' },
+  { name: 'Combustible', group: 'Transporte', icon: 'car', color: '#455A64' },
+  { name: 'Cuota vehículo', group: 'Transporte', icon: 'car-sport', color: '#546E7A' },
+  { name: 'Cuotas en tiendas', group: 'Compromisos', icon: 'card', color: '#5C6BC0' },
+  { name: 'Imprevistos', group: 'Otros', icon: 'alert-circle', color: '#C0392B' },
+  { name: 'Salidas a comer', group: 'Otros', icon: 'restaurant', color: '#EF6C00' },
+  { name: 'Café', group: 'Otros', icon: 'cafe', color: '#795548' },
+  { name: 'Vacaciones', group: 'Otros', icon: 'airplane', color: '#00ACC1' },
+  { name: 'Otros', group: 'Otros', icon: 'ellipsis-horizontal-circle', color: '#9E9E9E' },
+];
+
+const MIGRATIONS: string[] = [
+  // Versión 1: estructura inicial
+  `
+  CREATE TABLE categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    grp TEXT NOT NULL DEFAULT 'Otros',
+    icon TEXT NOT NULL DEFAULT 'pricetag',
+    color TEXT NOT NULL DEFAULT '#9E9E9E',
+    budget INTEGER,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    sort INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE bills (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    category_id INTEGER NOT NULL REFERENCES categories(id),
+    due_day INTEGER NOT NULL,
+    amount_estimate INTEGER,
+    active INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE installments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    category_id INTEGER NOT NULL REFERENCES categories(id),
+    merchant TEXT,
+    total_count INTEGER NOT NULL,
+    amount INTEGER NOT NULL,
+    due_day INTEGER NOT NULL,
+    first_date TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE expenses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    amount INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    category_id INTEGER NOT NULL REFERENCES categories(id),
+    merchant TEXT,
+    payment_method TEXT,
+    note TEXT,
+    receipt_uri TEXT,
+    bill_id INTEGER REFERENCES bills(id) ON DELETE SET NULL,
+    installment_id INTEGER REFERENCES installments(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX idx_expenses_date ON expenses(date);
+  CREATE INDEX idx_expenses_category ON expenses(category_id);
+
+  CREATE TABLE expense_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    expense_id INTEGER NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
+    description TEXT NOT NULL,
+    quantity REAL NOT NULL DEFAULT 1,
+    total INTEGER NOT NULL
+  );
+  CREATE INDEX idx_items_expense ON expense_items(expense_id);
+  `,
+];
+
+/** Crea o actualiza la base de datos. Se ejecuta al abrir la app. */
+export async function migrateDb(db: SQLiteDatabase): Promise<void> {
+  await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  let version = row?.user_version ?? 0;
+
+  while (version < MIGRATIONS.length) {
+    const sql = MIGRATIONS[version];
+    const isFirst = version === 0;
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(sql);
+      if (isFirst) {
+        for (const [i, c] of DEFAULT_CATEGORIES.entries()) {
+          await db.runAsync(
+            'INSERT INTO categories (name, grp, icon, color, sort) VALUES (?, ?, ?, ?, ?)',
+            c.name, c.group, c.icon, c.color, i,
+          );
+        }
+      }
+    });
+    version += 1;
+    await db.execAsync(`PRAGMA user_version = ${version}`);
+  }
+}

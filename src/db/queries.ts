@@ -1,0 +1,331 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+import { monthRange } from '@/lib/format';
+
+export type Category = {
+  id: number;
+  name: string;
+  grp: string;
+  icon: string;
+  color: string;
+  budget: number | null;
+  hidden: number;
+  sort: number;
+};
+
+export type Expense = {
+  id: number;
+  amount: number;
+  date: string;
+  category_id: number;
+  merchant: string | null;
+  payment_method: string | null;
+  note: string | null;
+  receipt_uri: string | null;
+  bill_id: number | null;
+  installment_id: number | null;
+};
+
+export type ExpenseRow = Expense & {
+  category_name: string;
+  category_icon: string;
+  category_color: string;
+};
+
+export type ExpenseItem = {
+  id?: number;
+  description: string;
+  quantity: number;
+  total: number;
+};
+
+export type ExpenseInput = Omit<Expense, 'id'> & { items?: ExpenseItem[] };
+
+export type Bill = {
+  id: number;
+  name: string;
+  category_id: number;
+  due_day: number;
+  amount_estimate: number | null;
+  active: number;
+};
+
+export type BillStatus = Bill & {
+  category_icon: string;
+  category_color: string;
+  paid_amount: number | null;
+  paid_expense_id: number | null;
+};
+
+export type Installment = {
+  id: number;
+  name: string;
+  category_id: number;
+  merchant: string | null;
+  total_count: number;
+  amount: number;
+  due_day: number;
+  first_date: string;
+  active: number;
+};
+
+export type InstallmentStatus = Installment & {
+  category_icon: string;
+  category_color: string;
+  paid_count: number;
+  paid_this_month: number;
+};
+
+export const PAYMENT_METHODS = ['Débito', 'Crédito', 'Efectivo', 'Transferencia'] as const;
+
+// ---------- Categorías ----------
+
+export function listCategories(db: SQLiteDatabase, includeHidden = false) {
+  return db.getAllAsync<Category>(
+    `SELECT * FROM categories ${includeHidden ? '' : 'WHERE hidden = 0'} ORDER BY sort, name`,
+  );
+}
+
+export async function addCategory(db: SQLiteDatabase, name: string, grp: string) {
+  const r = await db.runAsync(
+    `INSERT INTO categories (name, grp, sort) VALUES (?, ?, (SELECT COALESCE(MAX(sort), 0) + 1 FROM categories))`,
+    name, grp,
+  );
+  return r.lastInsertRowId;
+}
+
+export function updateCategory(db: SQLiteDatabase, id: number, fields: Partial<Pick<Category, 'name' | 'budget' | 'hidden'>>) {
+  const keys = Object.keys(fields) as (keyof typeof fields)[];
+  if (keys.length === 0) return Promise.resolve();
+  const set = keys.map((k) => `${k} = ?`).join(', ');
+  const values = keys.map((k) => fields[k] ?? null);
+  return db.runAsync(`UPDATE categories SET ${set} WHERE id = ?`, ...values, id);
+}
+
+// ---------- Gastos ----------
+
+const EXPENSE_SELECT = `
+  SELECT e.*, c.name AS category_name, c.icon AS category_icon, c.color AS category_color
+  FROM expenses e JOIN categories c ON c.id = e.category_id`;
+
+export type ExpenseFilter = {
+  month?: string; // "AAAA-MM"
+  categoryId?: number;
+  paymentMethod?: string;
+  search?: string; // busca en comercio, nota e ítems de la boleta
+  limit?: number;
+};
+
+export function listExpenses(db: SQLiteDatabase, f: ExpenseFilter = {}) {
+  const where: string[] = [];
+  const params: (string | number)[] = [];
+  if (f.month) {
+    const [from, to] = monthRange(f.month);
+    where.push('e.date BETWEEN ? AND ?');
+    params.push(from, to);
+  }
+  if (f.categoryId) {
+    where.push('e.category_id = ?');
+    params.push(f.categoryId);
+  }
+  if (f.paymentMethod) {
+    where.push('e.payment_method = ?');
+    params.push(f.paymentMethod);
+  }
+  const q = f.search?.trim();
+  if (q) {
+    const like = `%${q}%`;
+    where.push(`(e.merchant LIKE ? OR e.note LIKE ? OR c.name LIKE ?
+      OR EXISTS (SELECT 1 FROM expense_items i WHERE i.expense_id = e.id AND i.description LIKE ?))`);
+    params.push(like, like, like, like);
+  }
+  const sql = `${EXPENSE_SELECT}
+    ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+    ORDER BY e.date DESC, e.id DESC
+    ${f.limit ? `LIMIT ${Math.floor(f.limit)}` : ''}`;
+  return db.getAllAsync<ExpenseRow>(sql, ...params);
+}
+
+export function getExpense(db: SQLiteDatabase, id: number) {
+  return db.getFirstAsync<ExpenseRow>(`${EXPENSE_SELECT} WHERE e.id = ?`, id);
+}
+
+export function getExpenseItems(db: SQLiteDatabase, expenseId: number) {
+  return db.getAllAsync<ExpenseItem>(
+    'SELECT id, description, quantity, total FROM expense_items WHERE expense_id = ? ORDER BY id',
+    expenseId,
+  );
+}
+
+/** Crea (id undefined) o actualiza un gasto con sus ítems. Devuelve el id. */
+export async function saveExpense(db: SQLiteDatabase, input: ExpenseInput, id?: number): Promise<number> {
+  let expenseId = id ?? 0;
+  await db.withTransactionAsync(async () => {
+    const values = [
+      input.amount, input.date, input.category_id, input.merchant, input.payment_method,
+      input.note, input.receipt_uri, input.bill_id, input.installment_id,
+    ];
+    if (id) {
+      await db.runAsync(
+        `UPDATE expenses SET amount = ?, date = ?, category_id = ?, merchant = ?, payment_method = ?,
+          note = ?, receipt_uri = ?, bill_id = ?, installment_id = ? WHERE id = ?`,
+        ...values, id,
+      );
+    } else {
+      const r = await db.runAsync(
+        `INSERT INTO expenses (amount, date, category_id, merchant, payment_method, note, receipt_uri, bill_id, installment_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ...values,
+      );
+      expenseId = r.lastInsertRowId;
+    }
+    if (input.items) {
+      await db.runAsync('DELETE FROM expense_items WHERE expense_id = ?', expenseId);
+      for (const it of input.items) {
+        await db.runAsync(
+          'INSERT INTO expense_items (expense_id, description, quantity, total) VALUES (?, ?, ?, ?)',
+          expenseId, it.description, it.quantity, it.total,
+        );
+      }
+    }
+  });
+  return expenseId;
+}
+
+export function deleteExpense(db: SQLiteDatabase, id: number) {
+  return db.runAsync('DELETE FROM expenses WHERE id = ?', id);
+}
+
+// ---------- Resumen del mes ----------
+
+export type CategoryTotal = {
+  category_id: number;
+  name: string;
+  icon: string;
+  color: string;
+  budget: number | null;
+  total: number;
+};
+
+export function totalsByCategory(db: SQLiteDatabase, month: string) {
+  const [from, to] = monthRange(month);
+  return db.getAllAsync<CategoryTotal>(
+    `SELECT c.id AS category_id, c.name, c.icon, c.color, c.budget,
+            COALESCE(SUM(e.amount), 0) AS total
+     FROM categories c
+     LEFT JOIN expenses e ON e.category_id = c.id AND e.date BETWEEN ? AND ?
+     WHERE c.hidden = 0 OR e.id IS NOT NULL
+     GROUP BY c.id
+     ORDER BY total DESC, c.sort`,
+    from, to,
+  );
+}
+
+export async function monthTotal(db: SQLiteDatabase, month: string): Promise<number> {
+  const [from, to] = monthRange(month);
+  const r = await db.getFirstAsync<{ total: number }>(
+    'SELECT COALESCE(SUM(amount), 0) AS total FROM expenses WHERE date BETWEEN ? AND ?',
+    from, to,
+  );
+  return r?.total ?? 0;
+}
+
+// ---------- Cuentas fijas ----------
+
+export function listBillStatus(db: SQLiteDatabase, month: string) {
+  const [from, to] = monthRange(month);
+  return db.getAllAsync<BillStatus>(
+    `SELECT b.*, c.icon AS category_icon, c.color AS category_color,
+       (SELECT SUM(e.amount) FROM expenses e WHERE e.bill_id = b.id AND e.date BETWEEN ? AND ?) AS paid_amount,
+       (SELECT MAX(e.id) FROM expenses e WHERE e.bill_id = b.id AND e.date BETWEEN ? AND ?) AS paid_expense_id
+     FROM bills b JOIN categories c ON c.id = b.category_id
+     WHERE b.active = 1
+     ORDER BY b.due_day, b.name`,
+    from, to, from, to,
+  );
+}
+
+export function getBill(db: SQLiteDatabase, id: number) {
+  return db.getFirstAsync<Bill>('SELECT * FROM bills WHERE id = ?', id);
+}
+
+export async function saveBill(db: SQLiteDatabase, b: Omit<Bill, 'id' | 'active'>, id?: number) {
+  if (id) {
+    await db.runAsync(
+      'UPDATE bills SET name = ?, category_id = ?, due_day = ?, amount_estimate = ? WHERE id = ?',
+      b.name, b.category_id, b.due_day, b.amount_estimate, id,
+    );
+    return id;
+  }
+  const r = await db.runAsync(
+    'INSERT INTO bills (name, category_id, due_day, amount_estimate) VALUES (?, ?, ?, ?)',
+    b.name, b.category_id, b.due_day, b.amount_estimate,
+  );
+  return r.lastInsertRowId;
+}
+
+export function archiveBill(db: SQLiteDatabase, id: number) {
+  return db.runAsync('UPDATE bills SET active = 0 WHERE id = ?', id);
+}
+
+// ---------- Cuotas ----------
+
+export function listInstallmentStatus(db: SQLiteDatabase, month: string) {
+  const [from, to] = monthRange(month);
+  return db.getAllAsync<InstallmentStatus>(
+    `SELECT i.*, c.icon AS category_icon, c.color AS category_color,
+       (SELECT COUNT(*) FROM expenses e WHERE e.installment_id = i.id) AS paid_count,
+       (SELECT COUNT(*) FROM expenses e WHERE e.installment_id = i.id AND e.date BETWEEN ? AND ?) AS paid_this_month
+     FROM installments i JOIN categories c ON c.id = i.category_id
+     WHERE i.active = 1
+     ORDER BY i.due_day, i.name`,
+    from, to,
+  );
+}
+
+export function getInstallment(db: SQLiteDatabase, id: number) {
+  return db.getFirstAsync<Installment>('SELECT * FROM installments WHERE id = ?', id);
+}
+
+export async function saveInstallment(
+  db: SQLiteDatabase,
+  i: Omit<Installment, 'id' | 'active'>,
+  id?: number,
+) {
+  if (id) {
+    await db.runAsync(
+      `UPDATE installments SET name = ?, category_id = ?, merchant = ?, total_count = ?, amount = ?,
+         due_day = ?, first_date = ? WHERE id = ?`,
+      i.name, i.category_id, i.merchant, i.total_count, i.amount, i.due_day, i.first_date, id,
+    );
+    return id;
+  }
+  const r = await db.runAsync(
+    `INSERT INTO installments (name, category_id, merchant, total_count, amount, due_day, first_date)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    i.name, i.category_id, i.merchant, i.total_count, i.amount, i.due_day, i.first_date,
+  );
+  return r.lastInsertRowId;
+}
+
+export function archiveInstallment(db: SQLiteDatabase, id: number) {
+  return db.runAsync('UPDATE installments SET active = 0 WHERE id = ?', id);
+}
+
+// ---------- Exportar ----------
+
+function csvCell(v: string | number | null): string {
+  if (v === null || v === undefined) return '';
+  const s = String(v);
+  return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** CSV separado por ";" (lo abre bien Excel en español). */
+export async function exportCSV(db: SQLiteDatabase): Promise<string> {
+  const rows = await listExpenses(db);
+  const header = ['Fecha', 'Monto', 'Categoría', 'Comercio', 'Medio de pago', 'Nota'];
+  const lines = rows.map((r) =>
+    [r.date, r.amount, r.category_name, r.merchant, r.payment_method, r.note].map(csvCell).join(';'),
+  );
+  return '﻿' + [header.join(';'), ...lines].join('\n');
+}
