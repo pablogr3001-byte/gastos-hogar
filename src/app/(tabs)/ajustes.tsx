@@ -51,7 +51,7 @@ export default function SettingsScreen() {
       const csv = await exportCSV(db);
       const file = new File(Paths.cache, `gastos-${toISODate(new Date())}.csv`);
       file.create({ overwrite: true });
-      file.write(csv);
+      await file.write(csv);
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle: 'Exportar gastos' });
       } else {

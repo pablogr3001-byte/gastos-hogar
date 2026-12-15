@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Image } from 'expo-image';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, TextInput, View } from 'react-native';
 
 import { CategoryPicker } from '@/components/category-picker';
@@ -11,6 +12,9 @@ import {
   Category,
   deleteExpense,
   ExpenseItem,
+  findDuplicateReceipt,
+  getMerchant,
+  lastCategoryForMerchant,
   getBill,
   getExpense,
   getExpenseItems,
@@ -20,7 +24,15 @@ import {
   saveExpense,
 } from '@/db/queries';
 import { useTheme } from '@/hooks/use-theme';
-import { formatCLP, parseCLP, toISODate } from '@/lib/format';
+import { formatCLP, formatDate, parseCLP, toISODate } from '@/lib/format';
+import {
+  categoryNameFromKeywords,
+  deleteReceiptImage,
+  docTypeName,
+  formatRut,
+  storeReceiptImage,
+} from '@/lib/receipt';
+import { takeScanResult } from '@/lib/scan-store';
 
 type Params = { id?: string; billId?: string; installmentId?: string };
 
@@ -39,6 +51,9 @@ export default function ExpenseScreen() {
   const [note, setNote] = useState('');
   const [items, setItems] = useState<ExpenseItem[]>([]);
   const [receiptUri, setReceiptUri] = useState<string | null>(null);
+  const [rut, setRut] = useState<string | null>(null);
+  const [folio, setFolio] = useState<string | null>(null);
+  const [docType, setDocType] = useState<string | null>(null);
   const [linkBill, setLinkBill] = useState<number | null>(billId ? Number(billId) : null);
   const [linkInstallment, setLinkInstallment] = useState<number | null>(
     installmentId ? Number(installmentId) : null,
@@ -57,6 +72,8 @@ export default function ExpenseScreen() {
         setPayment(e.payment_method);
         setNote(e.note ?? '');
         setReceiptUri(e.receipt_uri);
+        setRut(e.merchant_rut);
+        setFolio(e.doc_folio);
         setLinkBill(e.bill_id);
         setLinkInstallment(e.installment_id);
         setItems(await getExpenseItems(db, editingId));
@@ -84,6 +101,70 @@ export default function ExpenseScreen() {
     })();
   }, [db, editingId, billId, installmentId]);
 
+  /** Sugiere categoría: primero por RUT, luego por gastos anteriores, luego por palabras clave. */
+  const suggestCategory = useCallback(
+    async (name: string, rutValue: string | null) => {
+      if (rutValue) {
+        const m = await getMerchant(db, rutValue);
+        if (m?.category_id) return m.category_id;
+      }
+      if (name.trim()) {
+        const last = await lastCategoryForMerchant(db, name);
+        if (last) return last;
+        const kw = categoryNameFromKeywords(name);
+        if (kw) return categories.find((c) => c.name === kw)?.id ?? null;
+      }
+      return null;
+    },
+    [db, categories],
+  );
+
+  // Al volver del escáner, completar el formulario con lo leído.
+  useFocusEffect(
+    useCallback(() => {
+      const r = takeScanResult();
+      if (!r) return;
+      if (r.imageUri) setReceiptUri(r.imageUri);
+      const tb = r.timbre;
+      if (!tb) return;
+      setAmount(String(tb.amount));
+      setDate(tb.date);
+      setRut(tb.rut);
+      setFolio(tb.folio);
+      setDocType(tb.docType);
+      if (tb.firstItem) {
+        setItems((prev) => (prev.length ? prev : [{ description: tb.firstItem ?? '', quantity: 1, total: 0 }]));
+      }
+      (async () => {
+        const m = await getMerchant(db, tb.rut);
+        const name = m?.name ?? '';
+        if (name) setMerchant((cur) => cur || name);
+        const cat = await suggestCategory(name, tb.rut);
+        if (cat) setCategoryId((cur) => cur ?? cat);
+        const dup = await findDuplicateReceipt(db, tb.rut, tb.folio, editingId);
+        if (dup) {
+          Alert.alert(
+            'Boleta ya registrada',
+            `Esta boleta (folio ${tb.folio}) ya está guardada el ${formatDate(dup.date)} por ${formatCLP(dup.amount)}.`,
+          );
+        }
+      })();
+    }, [db, editingId, suggestCategory]),
+  );
+
+  const onMerchantDone = async () => {
+    if (categoryId || !merchant.trim()) return;
+    const cat = await suggestCategory(merchant, rut);
+    if (cat) setCategoryId(cat);
+  };
+
+  const removeReceipt = () => {
+    setReceiptUri(null);
+    setRut(null);
+    setFolio(null);
+    setDocType(null);
+  };
+
   const visibleCategories = categories.filter((c) => !c.hidden || c.id === categoryId);
   const itemsTotal = items.reduce((s, i) => s + (i.total || 0), 0);
 
@@ -97,6 +178,14 @@ export default function ExpenseScreen() {
       Alert.alert('Falta la categoría', 'Elige en qué categoría va este gasto.');
       return;
     }
+    let storedUri = receiptUri;
+    if (receiptUri && !receiptUri.includes('/boletas/')) {
+      try {
+        storedUri = await storeReceiptImage(receiptUri);
+      } catch {
+        storedUri = receiptUri;
+      }
+    }
     await saveExpense(
       db,
       {
@@ -106,7 +195,9 @@ export default function ExpenseScreen() {
         merchant: merchant.trim() || null,
         payment_method: payment,
         note: note.trim() || null,
-        receipt_uri: receiptUri,
+        receipt_uri: storedUri,
+        merchant_rut: rut,
+        doc_folio: folio,
         bill_id: linkBill,
         installment_id: linkInstallment,
         items: items.filter((i) => i.description.trim()),
@@ -125,6 +216,7 @@ export default function ExpenseScreen() {
         style: 'destructive',
         onPress: async () => {
           await deleteExpense(db, editingId);
+          deleteReceiptImage(receiptUri);
           router.back();
         },
       },
@@ -137,6 +229,27 @@ export default function ExpenseScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: editingId ? 'Editar gasto' : 'Nuevo gasto' }} />
+
+      {receiptUri ? (
+        <Card>
+          <Row style={{ alignItems: 'flex-start' }}>
+            <Pressable onPress={() => router.push({ pathname: '/boleta', params: { uri: receiptUri } })}>
+              <Image source={{ uri: receiptUri }} style={{ width: 72, height: 96, borderRadius: 8 }} contentFit="cover" />
+            </Pressable>
+            <View style={{ flex: 1, gap: 2 }}>
+              <T style={{ fontWeight: '600' }}>{docType ? docTypeName(docType) : 'Foto del comprobante'}</T>
+              {rut ? <T variant="caption">RUT {formatRut(rut)}</T> : null}
+              {folio ? <T variant="caption">Folio {folio}</T> : null}
+              {!rut ? <T variant="caption">Completa los datos a mano.</T> : null}
+            </View>
+            <Pressable onPress={removeReceipt} hitSlop={8} accessibilityLabel="Quitar comprobante">
+              <Ionicons name="close-circle" size={22} color={t.textSecondary} />
+            </Pressable>
+          </Row>
+        </Card>
+      ) : (
+        <Button title="Escanear boleta" icon="scan" kind="secondary" onPress={() => router.push('/escanear')} />
+      )}
 
       <Field
         label="Monto ($)"
@@ -153,7 +266,13 @@ export default function ExpenseScreen() {
 
       <DateField label="Fecha" value={date} onChange={setDate} />
 
-      <Field label="Comercio" value={merchant} onChangeText={setMerchant} placeholder="Ej. Líder, Copec, Enel" />
+      <Field
+        label="Comercio"
+        value={merchant}
+        onChangeText={setMerchant}
+        onEndEditing={onMerchantDone}
+        placeholder="Ej. Líder, Copec, Enel"
+      />
 
       <View style={{ gap: 4 }}>
         <T variant="caption">Medio de pago</T>

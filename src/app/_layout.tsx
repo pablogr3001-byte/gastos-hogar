@@ -15,6 +15,7 @@ export default function RootLayout() {
           <Stack.Screen name="gasto" options={{ presentation: 'modal', title: 'Gasto' }} />
           <Stack.Screen name="cuenta" options={{ presentation: 'modal', title: 'Cuenta fija' }} />
           <Stack.Screen name="cuota" options={{ presentation: 'modal', title: 'Compra en cuotas' }} />
+          <Stack.Screen name="escanear" options={{ title: 'Escanear boleta' }} />
         </Stack>
         <StatusBar style="auto" />
       </SQLiteProvider>

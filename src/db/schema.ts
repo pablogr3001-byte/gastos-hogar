@@ -85,6 +85,18 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_items_expense ON expense_items(expense_id);
   `,
+  // Versión 2: datos de boletas electrónicas y memoria de comercios
+  `
+  ALTER TABLE expenses ADD COLUMN merchant_rut TEXT;
+  ALTER TABLE expenses ADD COLUMN doc_folio TEXT;
+  CREATE INDEX idx_expenses_doc ON expenses(merchant_rut, doc_folio);
+
+  CREATE TABLE merchants (
+    rut TEXT PRIMARY KEY,
+    name TEXT,
+    category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL
+  );
+  `,
 ];
 
 /** Crea o actualiza la base de datos. Se ejecuta al abrir la app. */

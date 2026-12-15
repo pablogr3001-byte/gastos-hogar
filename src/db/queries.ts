@@ -24,6 +24,8 @@ export type Expense = {
   receipt_uri: string | null;
   bill_id: number | null;
   installment_id: number | null;
+  merchant_rut: string | null;
+  doc_folio: string | null;
 };
 
 export type ExpenseRow = Expense & {
@@ -164,20 +166,31 @@ export async function saveExpense(db: SQLiteDatabase, input: ExpenseInput, id?: 
     const values = [
       input.amount, input.date, input.category_id, input.merchant, input.payment_method,
       input.note, input.receipt_uri, input.bill_id, input.installment_id,
+      input.merchant_rut, input.doc_folio,
     ];
     if (id) {
       await db.runAsync(
         `UPDATE expenses SET amount = ?, date = ?, category_id = ?, merchant = ?, payment_method = ?,
-          note = ?, receipt_uri = ?, bill_id = ?, installment_id = ? WHERE id = ?`,
+          note = ?, receipt_uri = ?, bill_id = ?, installment_id = ?, merchant_rut = ?, doc_folio = ?
+         WHERE id = ?`,
         ...values, id,
       );
     } else {
       const r = await db.runAsync(
-        `INSERT INTO expenses (amount, date, category_id, merchant, payment_method, note, receipt_uri, bill_id, installment_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO expenses (amount, date, category_id, merchant, payment_method, note, receipt_uri,
+           bill_id, installment_id, merchant_rut, doc_folio)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ...values,
       );
       expenseId = r.lastInsertRowId;
+    }
+    // Recordar el comercio por su RUT para sugerir nombre y categoría la próxima vez.
+    if (input.merchant_rut) {
+      await db.runAsync(
+        `INSERT INTO merchants (rut, name, category_id) VALUES (?, ?, ?)
+         ON CONFLICT(rut) DO UPDATE SET name = COALESCE(excluded.name, merchants.name), category_id = excluded.category_id`,
+        input.merchant_rut, input.merchant, input.category_id,
+      );
     }
     if (input.items) {
       await db.runAsync('DELETE FROM expense_items WHERE expense_id = ?', expenseId);
@@ -194,6 +207,31 @@ export async function saveExpense(db: SQLiteDatabase, input: ExpenseInput, id?: 
 
 export function deleteExpense(db: SQLiteDatabase, id: number) {
   return db.runAsync('DELETE FROM expenses WHERE id = ?', id);
+}
+
+// ---------- Boletas y sugerencias ----------
+
+export type Merchant = { rut: string; name: string | null; category_id: number | null };
+
+export function getMerchant(db: SQLiteDatabase, rut: string) {
+  return db.getFirstAsync<Merchant>('SELECT * FROM merchants WHERE rut = ?', rut);
+}
+
+/** Busca si ya se registró una boleta con el mismo RUT y folio. */
+export function findDuplicateReceipt(db: SQLiteDatabase, rut: string, folio: string, exceptId?: number) {
+  return db.getFirstAsync<{ id: number; date: string; amount: number }>(
+    'SELECT id, date, amount FROM expenses WHERE merchant_rut = ? AND doc_folio = ? AND id != ?',
+    rut, folio, exceptId ?? 0,
+  );
+}
+
+/** Categoría usada la última vez con un comercio del mismo nombre. */
+export async function lastCategoryForMerchant(db: SQLiteDatabase, merchant: string): Promise<number | null> {
+  const r = await db.getFirstAsync<{ category_id: number }>(
+    'SELECT category_id FROM expenses WHERE LOWER(merchant) = LOWER(?) ORDER BY date DESC, id DESC LIMIT 1',
+    merchant.trim(),
+  );
+  return r?.category_id ?? null;
 }
 
 // ---------- Resumen del mes ----------
