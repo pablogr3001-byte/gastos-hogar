@@ -73,6 +73,7 @@ const KEYWORDS: [RegExp, string][] = [
   [/enel|cge|chilquinta|saesa|frontel|luz/i, 'Luz'],
   [/aguas|essbio|esval|nuevosur|smapa/i, 'Agua'],
   [/metrogas|abastible|gasco|lipigas|gasvalpo/i, 'Gas'],
+  [/m[oó]vil|celular|plan (de )?(voz|datos)|prepago|recarga/i, 'Telefonía móvil'],
   [/vtr|movistar|entel|claro|wom|mundo|gtd|internet|fibra/i, 'Internet'],
   [/netflix|disney|spotify|hbo|max|prime video|paramount|apple tv|youtube/i, 'Plataformas de TV'],
   [/starbucks|juan valdez|caf[eé]|coffee/i, 'Café'],

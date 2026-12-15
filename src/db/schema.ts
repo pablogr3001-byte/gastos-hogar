@@ -10,6 +10,7 @@ export const DEFAULT_CATEGORIES: SeedCategory[] = [
   { name: 'Agua', group: 'Cuentas del hogar', icon: 'water', color: '#3B8BEB' },
   { name: 'Gas', group: 'Cuentas del hogar', icon: 'flame', color: '#E8710A' },
   { name: 'Internet', group: 'Cuentas del hogar', icon: 'wifi', color: '#7E57C2' },
+  { name: 'Telefonía móvil', group: 'Cuentas del hogar', icon: 'phone-portrait', color: '#00897B' },
   { name: 'Gastos comunes', group: 'Cuentas del hogar', icon: 'business', color: '#607D8B' },
   { name: 'Plataformas de TV', group: 'Cuentas del hogar', icon: 'tv', color: '#D81B60' },
   { name: 'Supermercado', group: 'Alimentación', icon: 'cart', color: '#1F7A5C' },
@@ -96,6 +97,16 @@ const MIGRATIONS: string[] = [
     name TEXT,
     category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL
   );
+  `,
+  // Versión 3: categoría Telefonía móvil, después de Internet (solo si no existe)
+  `
+  UPDATE categories SET sort = sort + 1
+    WHERE sort > (SELECT sort FROM categories WHERE name = 'Internet')
+    AND NOT EXISTS (SELECT 1 FROM categories WHERE name = 'Telefonía móvil');
+  INSERT INTO categories (name, grp, icon, color, sort)
+    SELECT 'Telefonía móvil', 'Cuentas del hogar', 'phone-portrait', '#00897B',
+           COALESCE((SELECT sort FROM categories WHERE name = 'Internet'), 0) + 1
+    WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name = 'Telefonía móvil');
   `,
 ];
 
