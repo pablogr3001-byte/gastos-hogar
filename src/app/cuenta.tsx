@@ -26,7 +26,8 @@ export default function BillScreen() {
 
   useEffect(() => {
     (async () => {
-      const cats = await listCategories(db);
+      // Solo categorías con vencimiento (no combustible, súper, café, etc.).
+      const cats = (await listCategories(db)).filter((c) => c.has_due);
       // Las categorías de cuentas del hogar van primero.
       setCategories([...cats.filter((c) => c.grp === BILL_GROUP), ...cats.filter((c) => c.grp !== BILL_GROUP)]);
       if (editingId) {

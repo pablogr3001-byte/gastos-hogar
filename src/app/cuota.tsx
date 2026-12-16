@@ -28,7 +28,8 @@ export default function InstallmentScreen() {
 
   useEffect(() => {
     (async () => {
-      const cats = await listCategories(db);
+      // Solo categorías con vencimiento (no combustible, súper, café, etc.).
+      const cats = (await listCategories(db)).filter((c) => c.has_due);
       const first = ['Cuotas en tiendas', 'Cuota vehículo'];
       setCategories([...cats.filter((c) => first.includes(c.name)), ...cats.filter((c) => !first.includes(c.name))]);
       if (editingId) {

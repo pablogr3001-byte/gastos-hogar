@@ -11,6 +11,8 @@ export type Category = {
   budget: number | null;
   hidden: number;
   sort: number;
+  /** 1 si la categoría admite cuentas fijas o cuotas con fecha de vencimiento. */
+  has_due: number;
 };
 
 export type Expense = {
@@ -96,7 +98,11 @@ export async function addCategory(db: SQLiteDatabase, name: string, grp: string)
   return r.lastInsertRowId;
 }
 
-export function updateCategory(db: SQLiteDatabase, id: number, fields: Partial<Pick<Category, 'name' | 'budget' | 'hidden'>>) {
+export function updateCategory(
+  db: SQLiteDatabase,
+  id: number,
+  fields: Partial<Pick<Category, 'name' | 'budget' | 'hidden' | 'has_due'>>,
+) {
   const keys = Object.keys(fields) as (keyof typeof fields)[];
   if (keys.length === 0) return Promise.resolve();
   const set = keys.map((k) => `${k} = ?`).join(', ');

@@ -1,11 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useDb as useSQLiteContext } from '@/db/provider';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Button, Card, CategoryIcon, Empty, MonthSwitcher, ProgressBar, Row, Screen, T } from '@/components/ui';
 import { BillStatus, InstallmentStatus, listBillStatus, listInstallmentStatus } from '@/db/queries';
 import { useTheme } from '@/hooks/use-theme';
+import { openCalendarReminder } from '@/lib/calendar-reminder';
 import { formatCLP, monthKey } from '@/lib/format';
 
 export default function BillsScreen() {
@@ -41,6 +43,19 @@ export default function BillsScreen() {
         </Card>
       )}
 
+      {(bills.length > 0 || installments.length > 0) && (
+        <Card>
+          <Row>
+            <Ionicons name="mail-outline" size={20} color={t.primary} />
+            <T variant="subtitle">Recordatorios por correo</T>
+          </Row>
+          <T variant="caption">
+            Toca el sobre de cada cuenta o cuota para crear un recordatorio mensual en Google Calendar. Para que te llegue
+            por correo, en Google Calendar elige la notificación "Correo, 1 día antes".
+          </T>
+        </Card>
+      )}
+
       <Card>
         <T variant="subtitle">Cuentas fijas</T>
         {bills.length === 0 && (
@@ -65,6 +80,12 @@ export default function BillsScreen() {
                         b.amount_estimate ? ` · aprox. ${formatCLP(b.amount_estimate)}` : ''
                       }`}
                 </T>
+              </Pressable>
+              <Pressable
+                hitSlop={8}
+                accessibilityLabel={`Recordatorio por correo de ${b.name}`}
+                onPress={() => openCalendarReminder({ name: b.name, dueDay: b.due_day, amount: b.amount_estimate })}>
+                <Ionicons name="mail-outline" size={22} color={t.textSecondary} />
               </Pressable>
               {paid ? (
                 <Pressable
@@ -107,6 +128,16 @@ export default function BillsScreen() {
                   </T>
                   <T variant="caption">Te quedan {formatCLP(left * i.amount)}</T>
                 </Pressable>
+                {left > 0 && (
+                  <Pressable
+                    hitSlop={8}
+                    accessibilityLabel={`Recordatorio por correo de ${i.name}`}
+                    onPress={() =>
+                      openCalendarReminder({ name: i.name, dueDay: i.due_day, amount: i.amount, remaining: left })
+                    }>
+                    <Ionicons name="mail-outline" size={22} color={t.textSecondary} />
+                  </Pressable>
+                )}
                 {i.paid_this_month > 0 ? (
                   <T style={{ color: t.success, fontWeight: '600' }}>✓</T>
                 ) : left > 0 ? (

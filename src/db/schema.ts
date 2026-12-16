@@ -119,6 +119,16 @@ const MIGRATIONS: string[] = [
            COALESCE((SELECT sort FROM categories WHERE name = 'Combustible'), 0) + 1
     WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name = 'TAG / Peajes');
   `,
+  // Versión 5: gastos variables sin fecha de vencimiento
+  `
+  ALTER TABLE categories ADD COLUMN has_due INTEGER NOT NULL DEFAULT 1;
+  UPDATE categories SET has_due = 0
+    WHERE name IN ('Combustible', 'Café', 'Feria', 'Supermercado', 'Salidas a comer', 'Pan', 'Vacaciones');
+  UPDATE bills SET active = 0
+    WHERE category_id IN (SELECT id FROM categories WHERE has_due = 0);
+  UPDATE installments SET active = 0
+    WHERE category_id IN (SELECT id FROM categories WHERE has_due = 0);
+  `,
 ];
 
 /** Crea o actualiza la base de datos. Se ejecuta al abrir la app. */
