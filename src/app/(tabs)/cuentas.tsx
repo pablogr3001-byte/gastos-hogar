@@ -5,7 +5,14 @@ import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Button, Card, CategoryIcon, Empty, MonthSwitcher, ProgressBar, Row, Screen, T } from '@/components/ui';
-import { BillStatus, InstallmentStatus, listBillStatus, listInstallmentStatus } from '@/db/queries';
+import {
+  BillStatus,
+  InstallmentStatus,
+  listBillStatus,
+  listInstallmentStatus,
+  monthCommitments,
+  MonthCommitments,
+} from '@/db/queries';
 import { useTheme } from '@/hooks/use-theme';
 import { openCalendarReminder } from '@/lib/calendar-reminder';
 import { formatCLP, monthKey } from '@/lib/format';
@@ -16,11 +23,17 @@ export default function BillsScreen() {
   const [month, setMonth] = useState(monthKey(new Date()));
   const [bills, setBills] = useState<BillStatus[]>([]);
   const [installments, setInstallments] = useState<InstallmentStatus[]>([]);
+  const [totals, setTotals] = useState<MonthCommitments | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       (async () => {
-        const [b, i] = await Promise.all([listBillStatus(db, month), listInstallmentStatus(db, month)]);
+        const [b, i, tot] = await Promise.all([
+          listBillStatus(db, month),
+          listInstallmentStatus(db, month),
+          monthCommitments(db, month),
+        ]);
+        setTotals(tot);
         setBills(b);
         setInstallments(i.filter((x) => x.paid_count < x.total_count || x.paid_this_month > 0));
       })();
@@ -29,17 +42,33 @@ export default function BillsScreen() {
 
   const isCurrent = month === monthKey(new Date());
   const today = new Date().getDate();
-  const pendingTotal =
-    bills.filter((b) => b.paid_amount === null).reduce((s, b) => s + (b.amount_estimate ?? 0), 0) +
-    installments.filter((i) => i.paid_this_month === 0).reduce((s, i) => s + i.amount, 0);
-
   return (
     <Screen>
       <MonthSwitcher month={month} onChange={setMonth} />
-      {pendingTotal > 0 && (
+      {totals && totals.paidCount + totals.pendingCount > 0 && (
         <Card>
-          <T variant="caption">Pendiente de pagar este mes (estimado)</T>
-          <T variant="amount">{formatCLP(pendingTotal)}</T>
+          <T variant="caption">Cuentas y cuotas del mes</T>
+          <T variant="amount">{formatCLP(totals.paidTotal + totals.pendingTotal)}</T>
+          <ProgressBar
+            value={totals.paidTotal}
+            max={totals.paidTotal + totals.pendingTotal}
+            color={t.success}
+          />
+          <Row style={{ justifyContent: 'space-between' }}>
+            <View>
+              <T variant="caption">Pagado ({totals.paidCount})</T>
+              <T style={{ fontWeight: '700', color: t.success }}>{formatCLP(totals.paidTotal)}</T>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <T variant="caption">Por pagar ({totals.pendingCount})</T>
+              <T style={{ fontWeight: '700', color: totals.pendingTotal > 0 ? t.warning : t.text }}>
+                {formatCLP(totals.pendingTotal)}
+              </T>
+            </View>
+          </Row>
+          {totals.pending.some((p) => !p.amount) && (
+            <T variant="caption">Algunas cuentas no tienen monto aproximado; agrégalo para que el total sea exacto.</T>
+          )}
         </Card>
       )}
 

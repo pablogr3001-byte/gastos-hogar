@@ -1,14 +1,33 @@
 import { scanFromURLAsync } from 'expo-camera';
-import * as ImagePicker from 'expo-image-picker';
-import { router, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 
 import { Button, Card, Screen, T } from '@/components/ui';
-import { goBack } from '@/lib/nav';
 import { notify } from '@/lib/dialog';
+import { goBack } from '@/lib/nav';
 import { parseTimbre, TimbreData } from '@/lib/receipt';
 import { setScanResult } from '@/lib/scan-store';
+
+/**
+ * Abre el selector de archivos del navegador.
+ * Con capture="environment", Safari del iPhone abre directo la cámara trasera.
+ */
+function chooseFile(accept: string, capture: boolean): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    if (capture) input.setAttribute('capture', 'environment');
+    input.style.display = 'none';
+    input.onchange = () => {
+      resolve(input.files?.[0] ?? null);
+      input.remove();
+    };
+    document.body.appendChild(input);
+    input.click();
+  });
+}
 
 /**
  * Versión web del escáner: se toma o elige una foto de la boleta y se busca
@@ -17,31 +36,14 @@ import { setScanResult } from '@/lib/scan-store';
 export default function ScanScreenWeb() {
   const [busy, setBusy] = useState(false);
 
-  const handle = async (res: ImagePicker.ImagePickerResult) => {
-    if (res.canceled || !res.assets[0]) return;
-    await process(res.assets[0].uri);
-  };
-
-  /** Elegir cualquier archivo: foto o PDF (por ejemplo, la boleta que llegó por correo). */
-  const pickFile = () => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*,application/pdf';
-    input.onchange = async () => {
-      const file = input.files?.[0];
-      if (!file) return;
-      const uri = URL.createObjectURL(file);
-      if (file.type === 'application/pdf') {
-        setScanResult({ timbre: null, imageUri: uri });
-        goBack();
-        return;
-      }
-      await process(uri);
-    };
-    input.click();
-  };
-
-  const process = async (uri: string) => {
+  const handleFile = async (file: File | null) => {
+    if (!file) return;
+    const uri = URL.createObjectURL(file);
+    if (file.type === 'application/pdf') {
+      setScanResult({ timbre: null, imageUri: uri });
+      goBack();
+      return;
+    }
     setBusy(true);
     let timbre: TimbreData | null = null;
     try {
@@ -77,20 +79,19 @@ export default function ScanScreenWeb() {
         <ActivityIndicator size="large" />
       ) : (
         <>
-          <Button
-            title="Tomar foto"
-            icon="camera"
-            onPress={async () => handle(await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 }))}
-          />
+          <Button title="Tomar foto" icon="camera" onPress={async () => handleFile(await chooseFile('image/*', true))} />
           <Button
             title="Elegir de la galería"
             icon="images"
             kind="secondary"
-            onPress={async () =>
-              handle(await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 }))
-            }
+            onPress={async () => handleFile(await chooseFile('image/*', false))}
           />
-          <Button title="Subir archivo (foto o PDF)" icon="document-attach" kind="secondary" onPress={pickFile} />
+          <Button
+            title="Subir archivo (foto o PDF)"
+            icon="document-attach"
+            kind="secondary"
+            onPress={async () => handleFile(await chooseFile('image/*,application/pdf', false))}
+          />
           <T variant="caption">
             Con un PDF se guarda el archivo, pero el monto y la fecha hay que escribirlos a mano.
           </T>

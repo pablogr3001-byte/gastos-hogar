@@ -10,6 +10,7 @@ import {
   BillStatus,
   CategoryTotal,
   ExpenseRow as ExpenseRowType,
+  getIncome,
   listBillStatus,
   listExpenses,
   monthTotal,
@@ -27,18 +28,21 @@ export default function HomeScreen() {
   const [byCat, setByCat] = useState<CategoryTotal[]>([]);
   const [bills, setBills] = useState<BillStatus[]>([]);
   const [recent, setRecent] = useState<ExpenseRowType[]>([]);
+  const [income, setIncome] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
       let alive = true;
       (async () => {
-        const [tot, prev, cats, b, r] = await Promise.all([
+        const [tot, prev, cats, b, r, inc] = await Promise.all([
           monthTotal(db, month),
           monthTotal(db, shiftMonth(month, -1)),
           totalsByCategory(db, month),
           listBillStatus(db, month),
           listExpenses(db, { month, limit: 5 }),
+          getIncome(db, month),
         ]);
+        setIncome(inc.amount);
         if (!alive) return;
         setTotal(tot);
         setPrevTotal(prev);
@@ -66,6 +70,13 @@ export default function HomeScreen() {
         <Card>
           <T variant="caption">Gastado este mes</T>
           <T variant="amount">{formatCLP(total)}</T>
+          {income > 0 && (
+            <Pressable onPress={() => router.push('/presupuesto')}>
+              <T style={{ color: income - total < 0 ? t.danger : t.success, fontWeight: '600' }}>
+                Disponible del sueldo: {formatCLP(income - total)}
+              </T>
+            </Pressable>
+          )}
           {budget > 0 && (
             <>
               <ProgressBar value={total} max={budget} />

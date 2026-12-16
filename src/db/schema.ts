@@ -129,6 +129,13 @@ const MIGRATIONS: string[] = [
   UPDATE installments SET active = 0
     WHERE category_id IN (SELECT id FROM categories WHERE has_due = 0);
   `,
+  // Versión 6: sueldo (ingreso) mensual
+  `
+  CREATE TABLE incomes (
+    month TEXT PRIMARY KEY,
+    amount INTEGER NOT NULL
+  );
+  `,
 ];
 
 /** Crea o actualiza la base de datos. Se ejecuta al abrir la app. */
