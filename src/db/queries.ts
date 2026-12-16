@@ -93,7 +93,7 @@ export function listCategories(db: SQLiteDatabase, includeHidden = false) {
 
 export async function addCategory(db: SQLiteDatabase, name: string, grp: string) {
   const r = await db.runAsync(
-    `INSERT INTO categories (name, grp, sort) VALUES (?, ?, (SELECT COALESCE(MAX(sort), 0) + 1 FROM categories))`,
+    `INSERT INTO categories (name, grp, icon, sort) VALUES (?, ?, '🏷️', (SELECT COALESCE(MAX(sort), 0) + 1 FROM categories))`,
     name, grp,
   );
   return r.lastInsertRowId;

@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useDb as useSQLiteContext } from '@/db/provider';
+import { useDb as useSQLiteContext, useDbRevision } from '@/db/provider';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, ScrollView, TextInput, View } from 'react-native';
 
@@ -13,6 +13,7 @@ import { formatCLP, monthKey } from '@/lib/format';
 
 export default function MovementsScreen() {
   const db = useSQLiteContext();
+  const revision = useDbRevision();
   const t = useTheme();
   const params = useLocalSearchParams<{ categoryId?: string; month?: string }>();
 
@@ -32,13 +33,14 @@ export default function MovementsScreen() {
   }, [params.categoryId, params.month]);
 
   const load = useCallback(async () => {
+    if (revision < 0) return; // se vuelve a cargar cuando llegan datos de otro navegador
     const [cats, list] = await Promise.all([
       listCategories(db),
       listExpenses(db, { month, categoryId, paymentMethod: payment, search }),
     ]);
     setCategories(cats);
     setRows(list);
-  }, [db, month, categoryId, payment, search]);
+  }, [db, month, categoryId, payment, search, revision]);
 
   useFocusEffect(
     useCallback(() => {

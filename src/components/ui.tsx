@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import {
+  Platform,
   Pressable,
+  PressableProps,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +12,7 @@ import {
   TextProps,
   View,
   ViewProps,
+  ViewStyle,
 } from 'react-native';
 
 import { Radius, Spacing } from '@/constants/theme';
@@ -51,6 +54,42 @@ export function T({ variant = 'body', style, ...props }: TextProps & { variant?:
   return <Text style={[styles[variant], { color }, style]} {...props} />;
 }
 
+/**
+ * Botón "vivo": se achica un poco al tocarlo y, en el computador, se levanta al pasar
+ * el mouse por encima. Úsalo para todo lo que se puede tocar.
+ */
+export function Tap({
+  style,
+  pressedScale = 0.95,
+  ...props
+}: Omit<PressableProps, 'style'> & { style?: ViewStyle | (ViewStyle | false | undefined)[]; pressedScale?: number }) {
+  return (
+    <Pressable
+      accessibilityRole={props.accessibilityRole ?? 'button'}
+      {...props}
+      style={(state) => {
+        const { pressed } = state;
+        const hovered = (state as { hovered?: boolean }).hovered;
+        return [
+          webInteractive,
+          style,
+          hovered && !pressed && { transform: [{ scale: 1.03 }], ...webLift },
+          pressed && { transform: [{ scale: pressedScale }], opacity: 0.85 },
+          props.disabled && { opacity: 0.5 },
+        ];
+      }}
+    />
+  );
+}
+
+const webInteractive = (
+  Platform.OS === 'web'
+    ? { cursor: 'pointer', transitionProperty: 'transform, opacity, box-shadow', transitionDuration: '140ms' }
+    : {}
+) as ViewStyle;
+
+const webLift = (Platform.OS === 'web' ? { boxShadow: '0 4px 12px rgba(0,0,0,0.12)' } : {}) as ViewStyle;
+
 export function Button({
   title,
   onPress,
@@ -68,18 +107,14 @@ export function Button({
   const bg = kind === 'primary' ? t.primary : kind === 'danger' ? t.danger : 'transparent';
   const fg = kind === 'secondary' ? t.primary : t.primaryText;
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
       disabled={disabled}
-      accessibilityRole="button"
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: bg, borderColor: kind === 'secondary' ? t.primary : bg },
-        (pressed || disabled) && { opacity: 0.6 },
-      ]}>
+      pressedScale={0.97}
+      style={[styles.button, { backgroundColor: bg, borderColor: kind === 'secondary' ? t.primary : bg }]}>
       {icon && <Ionicons name={icon} size={18} color={fg} />}
       <Text style={[styles.buttonText, { color: fg }]}>{title}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -97,18 +132,24 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   );
 }
 
+/** Ícono de una categoría: un emoji (💡, 🛒, ☕…) sobre un círculo suave de su color. */
 export function CategoryIcon({ icon, color, size = 36 }: { icon: string; color: string; size?: number }) {
+  const isIonicon = /^[a-z0-9-]+$/.test(icon);
   return (
     <View
       style={{
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: color + '22',
+        backgroundColor: color + '26',
         alignItems: 'center',
         justifyContent: 'center',
       }}>
-      <Ionicons name={icon as IconName} size={size * 0.55} color={color} />
+      {isIonicon ? (
+        <Ionicons name={icon as IconName} size={size * 0.55} color={color} />
+      ) : (
+        <Text style={{ fontSize: size * 0.56, lineHeight: size * 0.72, textAlign: 'center' }}>{icon}</Text>
+      )}
     </View>
   );
 }
@@ -129,14 +170,17 @@ export function ProgressBar({ value, max, color }: { value: number; max: number;
 export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress: () => void }) {
   const t = useTheme();
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
+      accessibilityState={{ selected }}
       style={[
         styles.chip,
         { borderColor: selected ? t.primary : t.border, backgroundColor: selected ? t.primary : t.card },
       ]}>
-      <Text style={{ color: selected ? t.primaryText : t.text, fontSize: 14 }}>{label}</Text>
-    </Pressable>
+      <Text style={{ color: selected ? t.primaryText : t.text, fontSize: 14, fontWeight: selected ? '600' : '400' }}>
+        {label}
+      </Text>
+    </Tap>
   );
 }
 
@@ -144,13 +188,21 @@ export function MonthSwitcher({ month, onChange }: { month: string; onChange: (m
   const t = useTheme();
   return (
     <View style={styles.monthRow}>
-      <Pressable onPress={() => onChange(shiftMonth(month, -1))} hitSlop={12} accessibilityLabel="Mes anterior">
-        <Ionicons name="chevron-back" size={24} color={t.primary} />
-      </Pressable>
+      <Tap
+        onPress={() => onChange(shiftMonth(month, -1))}
+        hitSlop={12}
+        accessibilityLabel="Mes anterior"
+        style={[styles.roundBtn, { backgroundColor: t.primary + '18' }]}>
+        <Ionicons name="chevron-back" size={22} color={t.primary} />
+      </Tap>
       <T variant="subtitle">{monthLabel(month)}</T>
-      <Pressable onPress={() => onChange(shiftMonth(month, 1))} hitSlop={12} accessibilityLabel="Mes siguiente">
-        <Ionicons name="chevron-forward" size={24} color={t.primary} />
-      </Pressable>
+      <Tap
+        onPress={() => onChange(shiftMonth(month, 1))}
+        hitSlop={12}
+        accessibilityLabel="Mes siguiente"
+        style={[styles.roundBtn, { backgroundColor: t.primary + '18' }]}>
+        <Ionicons name="chevron-forward" size={22} color={t.primary} />
+      </Tap>
     </View>
   );
 }
@@ -194,4 +246,5 @@ const styles = StyleSheet.create({
   monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   empty: { alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.xl },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  roundBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 });

@@ -6,25 +6,25 @@ type SeedCategory = { name: string; group: string; icon: string; color: string }
 
 /** Categorías iniciales. El usuario puede renombrarlas, ocultarlas o crear nuevas. */
 export const DEFAULT_CATEGORIES: SeedCategory[] = [
-  { name: 'Luz', group: 'Cuentas del hogar', icon: 'flash', color: '#F4B400' },
-  { name: 'Agua', group: 'Cuentas del hogar', icon: 'water', color: '#3B8BEB' },
-  { name: 'Gas', group: 'Cuentas del hogar', icon: 'flame', color: '#E8710A' },
-  { name: 'Internet', group: 'Cuentas del hogar', icon: 'wifi', color: '#7E57C2' },
-  { name: 'Telefonía móvil', group: 'Cuentas del hogar', icon: 'phone-portrait', color: '#00897B' },
-  { name: 'Gastos comunes', group: 'Cuentas del hogar', icon: 'business', color: '#607D8B' },
-  { name: 'Plataformas de TV', group: 'Cuentas del hogar', icon: 'tv', color: '#D81B60' },
-  { name: 'Supermercado', group: 'Alimentación', icon: 'cart', color: '#1F7A5C' },
-  { name: 'Feria', group: 'Alimentación', icon: 'nutrition', color: '#43A047' },
-  { name: 'Pan', group: 'Alimentación', icon: 'pizza', color: '#A1887F' },
-  { name: 'Combustible', group: 'Transporte', icon: 'car', color: '#455A64' },
-  { name: 'TAG / Peajes', group: 'Transporte', icon: 'speedometer', color: '#F57C00' },
-  { name: 'Cuota vehículo', group: 'Transporte', icon: 'car-sport', color: '#546E7A' },
-  { name: 'Cuotas en tiendas', group: 'Compromisos', icon: 'card', color: '#5C6BC0' },
-  { name: 'Imprevistos', group: 'Otros', icon: 'alert-circle', color: '#C0392B' },
-  { name: 'Salidas a comer', group: 'Otros', icon: 'restaurant', color: '#EF6C00' },
-  { name: 'Café', group: 'Otros', icon: 'cafe', color: '#795548' },
-  { name: 'Vacaciones', group: 'Otros', icon: 'airplane', color: '#00ACC1' },
-  { name: 'Otros', group: 'Otros', icon: 'ellipsis-horizontal-circle', color: '#9E9E9E' },
+  { name: 'Luz', group: 'Cuentas del hogar', icon: '💡', color: '#F4B400' },
+  { name: 'Agua', group: 'Cuentas del hogar', icon: '💧', color: '#3B8BEB' },
+  { name: 'Gas', group: 'Cuentas del hogar', icon: '🔥', color: '#E8710A' },
+  { name: 'Internet', group: 'Cuentas del hogar', icon: '📶', color: '#7E57C2' },
+  { name: 'Telefonía móvil', group: 'Cuentas del hogar', icon: '📱', color: '#00897B' },
+  { name: 'Gastos comunes', group: 'Cuentas del hogar', icon: '🏢', color: '#607D8B' },
+  { name: 'Plataformas de TV', group: 'Cuentas del hogar', icon: '📺', color: '#D81B60' },
+  { name: 'Supermercado', group: 'Alimentación', icon: '🛒', color: '#1F7A5C' },
+  { name: 'Feria', group: 'Alimentación', icon: '🥕', color: '#43A047' },
+  { name: 'Pan', group: 'Alimentación', icon: '🥖', color: '#A1887F' },
+  { name: 'Combustible', group: 'Transporte', icon: '⛽', color: '#455A64' },
+  { name: 'TAG / Peajes', group: 'Transporte', icon: '🛣️', color: '#F57C00' },
+  { name: 'Cuota vehículo', group: 'Transporte', icon: '🚗', color: '#546E7A' },
+  { name: 'Cuotas en tiendas', group: 'Compromisos', icon: '🛍️', color: '#5C6BC0' },
+  { name: 'Imprevistos', group: 'Otros', icon: '🩹', color: '#C0392B' },
+  { name: 'Salidas a comer', group: 'Otros', icon: '🍽️', color: '#EF6C00' },
+  { name: 'Café', group: 'Otros', icon: '☕', color: '#795548' },
+  { name: 'Vacaciones', group: 'Otros', icon: '🏖️', color: '#00ACC1' },
+  { name: 'Otros', group: 'Otros', icon: '📦', color: '#9E9E9E' },
 ];
 
 const MIGRATIONS: string[] = [
@@ -135,6 +135,29 @@ const MIGRATIONS: string[] = [
     month TEXT PRIMARY KEY,
     amount INTEGER NOT NULL
   );
+  `,
+  // Versión 7: íconos más cercanos (emoji) para las categorías de siempre
+  `
+  UPDATE categories SET icon = '💡' WHERE name = 'Luz';
+  UPDATE categories SET icon = '💧' WHERE name = 'Agua';
+  UPDATE categories SET icon = '🔥' WHERE name = 'Gas';
+  UPDATE categories SET icon = '📶' WHERE name = 'Internet';
+  UPDATE categories SET icon = '📱' WHERE name = 'Telefonía móvil';
+  UPDATE categories SET icon = '🏢' WHERE name = 'Gastos comunes';
+  UPDATE categories SET icon = '📺' WHERE name = 'Plataformas de TV';
+  UPDATE categories SET icon = '🛒' WHERE name = 'Supermercado';
+  UPDATE categories SET icon = '🥕' WHERE name = 'Feria';
+  UPDATE categories SET icon = '🥖' WHERE name = 'Pan';
+  UPDATE categories SET icon = '⛽' WHERE name = 'Combustible';
+  UPDATE categories SET icon = '🛣️' WHERE name = 'TAG / Peajes';
+  UPDATE categories SET icon = '🚗' WHERE name = 'Cuota vehículo';
+  UPDATE categories SET icon = '🛍️' WHERE name = 'Cuotas en tiendas';
+  UPDATE categories SET icon = '🩹' WHERE name = 'Imprevistos';
+  UPDATE categories SET icon = '🍽️' WHERE name = 'Salidas a comer';
+  UPDATE categories SET icon = '☕' WHERE name = 'Café';
+  UPDATE categories SET icon = '🏖️' WHERE name = 'Vacaciones';
+  UPDATE categories SET icon = '📦' WHERE name = 'Otros';
+  UPDATE categories SET icon = '🏷️' WHERE icon = 'pricetag';
   `,
 ];
 

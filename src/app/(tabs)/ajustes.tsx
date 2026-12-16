@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useDb as useSQLiteContext } from '@/db/provider';
+import { useDb as useSQLiteContext, useDbRevision } from '@/db/provider';
 import { useCallback, useState } from 'react';
 import { Switch } from 'react-native';
 
@@ -12,11 +12,15 @@ import { toISODate } from '@/lib/format';
 
 export default function SettingsScreen() {
   const db = useSQLiteContext();
+  const revision = useDbRevision();
   const t = useTheme();
   const [categories, setCategories] = useState<Category[]>([]);
   const [newName, setNewName] = useState('');
 
-  const load = useCallback(async () => setCategories(await listCategories(db, true)), [db]);
+  const load = useCallback(async () => {
+    if (revision < 0) return; // se vuelve a cargar cuando llegan datos de otro navegador
+    setCategories(await listCategories(db, true));
+  }, [db, revision]);
 
   useFocusEffect(
     useCallback(() => {

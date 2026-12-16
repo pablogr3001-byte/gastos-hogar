@@ -1,6 +1,6 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { CategoryIcon, T } from '@/components/ui';
+import { CategoryIcon, T, Tap } from '@/components/ui';
 import type { Category } from '@/db/queries';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -22,10 +22,11 @@ export function CategoryPicker({
         {categories.map((c) => {
           const selected = c.id === value;
           return (
-            <Pressable
+            <Tap
               key={c.id}
               onPress={() => onChange(c.id)}
               accessibilityState={{ selected }}
+              accessibilityLabel={c.name}
               style={{
                 width: '23%',
                 alignItems: 'center',
@@ -36,11 +37,11 @@ export function CategoryPicker({
                 borderColor: selected ? c.color : 'transparent',
                 backgroundColor: selected ? c.color + '18' : t.card,
               }}>
-              <CategoryIcon icon={c.icon} color={c.color} size={32} />
+              <CategoryIcon icon={c.icon} color={c.color} size={38} />
               <T variant="caption" numberOfLines={2} style={{ textAlign: 'center', color: t.text, fontSize: 11 }}>
                 {c.name}
               </T>
-            </Pressable>
+            </Tap>
           );
         })}
       </View>

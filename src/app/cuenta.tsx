@@ -9,6 +9,7 @@ import { CategoryPicker } from '@/components/category-picker';
 import { Button, Field, Screen, T } from '@/components/ui';
 import { archiveBill, Category, getBill, listCategories, saveBill } from '@/db/queries';
 import { parseCLP } from '@/lib/format';
+import { openCalendarReminder } from '@/lib/calendar-reminder';
 import { cancelDueReminder, scheduleDueReminder } from '@/lib/reminders';
 
 const BILL_GROUP = 'Cuentas del hogar';
@@ -68,6 +69,16 @@ export default function BillScreen() {
     goBack();
   };
 
+  const reminder = () => {
+    const day = parseInt(dueDay, 10);
+    if (!name.trim() || !(day >= 1 && day <= 31)) {
+      notify('Faltan datos', 'Escribe el nombre y el día de vencimiento para crear el recordatorio.');
+      return;
+    }
+    const est = parseCLP(estimate);
+    openCalendarReminder({ name: name.trim(), dueDay: day, amount: est > 0 ? est : null });
+  };
+
   const remove = () => {
     if (!editingId) return;
     confirmAction('Quitar cuenta', 'Los pagos ya registrados se mantienen.', 'Quitar', async () => {
@@ -86,6 +97,10 @@ export default function BillScreen() {
       <Field label="Monto aproximado ($)" value={estimate} onChangeText={setEstimate} keyboardType="number-pad" placeholder="Opcional" />
       <T variant="caption">Te avisaremos el día anterior al vencimiento.</T>
       <Button title="Guardar" icon="checkmark" onPress={save} />
+      <Button title="Recordatorio por correo" kind="secondary" icon="mail-outline" onPress={reminder} />
+      <T variant="caption">
+        Abre Google Calendar con un aviso mensual listo. Para recibirlo por correo, elige la notificación "Correo, 1 día antes".
+      </T>
       {editingId ? <Button title="Quitar cuenta" kind="danger" icon="trash" onPress={remove} /> : null}
     </Screen>
   );

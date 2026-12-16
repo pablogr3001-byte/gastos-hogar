@@ -10,6 +10,7 @@ import { DateField } from '@/components/date-field';
 import { Button, Field, Screen, T } from '@/components/ui';
 import { archiveInstallment, Category, getInstallment, listCategories, saveInstallment } from '@/db/queries';
 import { formatCLP, parseCLP, toISODate } from '@/lib/format';
+import { openCalendarReminder } from '@/lib/calendar-reminder';
 import { cancelDueReminder, scheduleDueReminder } from '@/lib/reminders';
 
 export default function InstallmentScreen() {
@@ -84,6 +85,19 @@ export default function InstallmentScreen() {
     goBack();
   };
 
+  const reminder = async () => {
+    const day = parseInt(dueDay, 10);
+    if (!name.trim() || !(day >= 1 && day <= 31) || !(n > 0)) {
+      notify('Faltan datos', 'Escribe qué compraste, el número de cuotas y el día de pago para crear el recordatorio.');
+      return;
+    }
+    const paid = editingId
+      ? ((await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) AS c FROM expenses WHERE installment_id = ?', editingId))?.c ?? 0)
+      : 0;
+    const remaining = Math.max(n - paid, 1);
+    openCalendarReminder({ name: name.trim(), dueDay: day, amount: value > 0 ? value : null, remaining });
+  };
+
   const remove = () => {
     if (!editingId) return;
     confirmAction('Quitar compra en cuotas', 'Los pagos ya registrados se mantienen.', 'Quitar', async () => {
@@ -105,6 +119,10 @@ export default function InstallmentScreen() {
       <Field label="Día de pago cada mes" value={dueDay} onChangeText={setDueDay} keyboardType="number-pad" placeholder="Ej. 5" />
       <DateField label="Fecha de la primera cuota" value={firstDate} onChange={setFirstDate} />
       <Button title="Guardar" icon="checkmark" onPress={save} />
+      <Button title="Recordatorio por correo" kind="secondary" icon="mail-outline" onPress={reminder} />
+      <T variant="caption">
+        Abre Google Calendar con un aviso mensual por las cuotas que faltan. Para recibirlo por correo, elige la notificación "Correo, 1 día antes".
+      </T>
       {editingId ? <Button title="Quitar" kind="danger" icon="trash" onPress={remove} /> : null}
     </Screen>
   );

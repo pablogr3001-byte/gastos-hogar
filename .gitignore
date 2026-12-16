@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Datos de la app guardados en este computador
+/data/

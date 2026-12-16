@@ -1,6 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
+
+import { Tap } from '@/components/ui';
 
 import { useTheme } from '@/hooks/use-theme';
 
@@ -13,18 +15,20 @@ export function AddButton() {
   };
   return (
     <>
-    <Pressable
+    <Tap
       accessibilityLabel="Escanear boleta"
       onPress={scan}
-      style={({ pressed }) => [styles.fab, styles.small, { backgroundColor: t.card, borderColor: t.primary }, pressed && { opacity: 0.8 }]}>
+      pressedScale={0.88}
+      style={[styles.fab, styles.small, { backgroundColor: t.card, borderColor: t.primary }]}>
       <Ionicons name="scan" size={24} color={t.primary} />
-    </Pressable>
-    <Pressable
+    </Tap>
+    <Tap
       accessibilityLabel="Nuevo gasto"
       onPress={() => router.push('/gasto')}
-      style={({ pressed }) => [styles.fab, { backgroundColor: t.primary }, pressed && { opacity: 0.8 }]}>
+      pressedScale={0.88}
+      style={[styles.fab, { backgroundColor: t.primary }]}>
       <Ionicons name="add" size={32} color={t.primaryText} />
-    </Pressable>
+    </Tap>
     </>
   );
 }

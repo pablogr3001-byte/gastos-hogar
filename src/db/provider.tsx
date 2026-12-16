@@ -16,3 +16,8 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
 export function useDb(): Db {
   return useSQLiteContext() as unknown as Db;
 }
+
+/** En el teléfono los datos no llegan desde otro lado, así que nunca cambia. */
+export function useDbRevision(): number {
+  return 0;
+}

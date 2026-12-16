@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useDb as useSQLiteContext } from '@/db/provider';
+import { useDb as useSQLiteContext, useDbRevision } from '@/db/provider';
 import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -21,6 +21,7 @@ import { formatCLP, monthKey, shiftMonth } from '@/lib/format';
 
 export default function HomeScreen() {
   const db = useSQLiteContext();
+  const revision = useDbRevision();
   const t = useTheme();
   const [month, setMonth] = useState(monthKey(new Date()));
   const [total, setTotal] = useState(0);
@@ -32,6 +33,7 @@ export default function HomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (revision < 0) return; // se vuelve a cargar cuando llegan datos de otro navegador
       let alive = true;
       (async () => {
         const [tot, prev, cats, b, r, inc] = await Promise.all([
@@ -53,7 +55,7 @@ export default function HomeScreen() {
       return () => {
         alive = false;
       };
-    }, [db, month]),
+    }, [db, month, revision]),
   );
 
   const budget = byCat.reduce((s, c) => s + (c.budget ?? 0), 0);

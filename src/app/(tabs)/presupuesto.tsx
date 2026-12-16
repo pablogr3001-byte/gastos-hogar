@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
 import { Button, Card, CategoryIcon, MonthSwitcher, ProgressBar, Row, Screen, T } from '@/components/ui';
-import { useDb } from '@/db/provider';
+import { useDb, useDbRevision } from '@/db/provider';
 import {
   CategoryTotal,
   ExpenseRow,
@@ -30,6 +30,7 @@ function pct(part: number, whole: number): string {
  */
 export default function BudgetScreen() {
   const db = useDb();
+  const revision = useDbRevision();
   const t = useTheme();
   const [month, setMonth] = useState(monthKey(new Date()));
   const [income, setIncomeState] = useState(0);
@@ -42,6 +43,7 @@ export default function BudgetScreen() {
   const [limitDrafts, setLimitDrafts] = useState<Record<number, string>>({});
 
   const load = useCallback(async () => {
+    if (revision < 0) return; // se vuelve a cargar cuando llegan datos de otro navegador
     const [inc, c, e, m] = await Promise.all([
       getIncome(db, month),
       totalsByCategory(db, month),
@@ -53,7 +55,7 @@ export default function BudgetScreen() {
     setCats(c);
     setExpenses(e.slice().reverse()); // más antiguo primero, como una cartola
     setCommit(m);
-  }, [db, month]);
+  }, [db, month, revision]);
 
   useFocusEffect(
     useCallback(() => {
