@@ -7,6 +7,8 @@ import { Pressable, View } from 'react-native';
 import { Button, Card, CategoryIcon, Empty, MonthSwitcher, ProgressBar, Row, Screen, T } from '@/components/ui';
 import {
   BillStatus,
+  CategoryTotal,
+  totalsByCategory,
   InstallmentStatus,
   listBillStatus,
   listInstallmentStatus,
@@ -24,6 +26,7 @@ export default function BillsScreen() {
   const [bills, setBills] = useState<BillStatus[]>([]);
   const [installments, setInstallments] = useState<InstallmentStatus[]>([]);
   const [totals, setTotals] = useState<MonthCommitments | null>(null);
+  const [variable, setVariable] = useState<(CategoryTotal & { has_due: number })[]>([]);
 
   useFocusEffect(
     useCallback(() => {
@@ -33,6 +36,15 @@ export default function BillsScreen() {
           listInstallmentStatus(db, month),
           monthCommitments(db, month),
         ]);
+        const cats = await totalsByCategory(db, month);
+        const noDue = await db.getAllAsync<{ id: number }>('SELECT id FROM categories WHERE has_due = 0 AND hidden = 0');
+        const ids = new Set(noDue.map((c) => c.id));
+        setVariable(
+          cats
+            .filter((c) => ids.has(c.category_id))
+            .map((c) => ({ ...c, has_due: 0 }))
+            .sort((a, b) => a.name.localeCompare(b.name)),
+        );
         setTotals(tot);
         setBills(b);
         setInstallments(i.filter((x) => x.paid_count < x.total_count || x.paid_this_month > 0));
@@ -84,6 +96,31 @@ export default function BillsScreen() {
           </T>
         </Card>
       )}
+
+      <Card>
+        <T variant="subtitle">Gastos del día a día</T>
+        <T variant="caption">Gastos sin vencimiento. Toca un ícono para registrar uno.</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {variable.map((c) => (
+            <Pressable
+              key={c.category_id}
+              onPress={() => router.push({ pathname: '/gasto', params: { categoryId: String(c.category_id) } })}
+              style={({ pressed }) => [
+                { width: '31%', alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 10, backgroundColor: t.background },
+                pressed && { opacity: 0.6 },
+              ]}>
+              <CategoryIcon icon={c.icon} color={c.color} />
+              <T variant="caption" numberOfLines={1} style={{ color: t.text }}>{c.name}</T>
+              <T variant="caption" style={{ fontWeight: '600' }}>{formatCLP(c.total)}</T>
+            </Pressable>
+          ))}
+        </View>
+        {variable.length > 0 && (
+          <T variant="caption">
+            Total del mes: {formatCLP(variable.reduce((s, c) => s + c.total, 0))}
+          </T>
+        )}
+      </Card>
 
       <Card>
         <T variant="subtitle">Cuentas fijas</T>

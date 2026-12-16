@@ -31,18 +31,18 @@ import { categoryNameFromKeywords, docTypeName, formatRut } from '@/lib/receipt'
 import { deleteReceiptImage, isPdf, openReceipt, storeReceiptImage } from '@/lib/receipt-storage';
 import { takeScanResult } from '@/lib/scan-store';
 
-type Params = { id?: string; billId?: string; installmentId?: string };
+type Params = { id?: string; billId?: string; installmentId?: string; categoryId?: string };
 
 export default function ExpenseScreen() {
   const db = useSQLiteContext();
   const t = useTheme();
-  const { id, billId, installmentId } = useLocalSearchParams<Params>();
+  const { id, billId, installmentId, categoryId: presetCategory } = useLocalSearchParams<Params>();
   const editingId = id ? Number(id) : undefined;
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(toISODate(new Date()));
-  const [categoryId, setCategoryId] = useState<number>();
+  const [categoryId, setCategoryId] = useState<number | undefined>(presetCategory ? Number(presetCategory) : undefined);
   const [merchant, setMerchant] = useState('');
   const [payment, setPayment] = useState<string | null>(null);
   const [note, setNote] = useState('');
