@@ -21,6 +21,21 @@ npx expo start
 
 Escanea el código QR con la app **Expo Go** (Android) o la cámara (iPhone).
 
+### En el Mac, con dirección fija aunque cambies de red
+
+```bash
+npm run mac
+```
+
+Usa el nombre del Mac en la red (por ejemplo `exp://MacBook-Pro-de-Pablo.local:8081`, o
+`http://MacBook-Pro-de-Pablo.local:8081` en Safari) en vez de la IP. Ese nombre funciona en la
+wifi de la casa, en otra wifi o en el hotspot del iPhone, así que el enlace guardado en Expo Go y
+en Safari sirve siempre. La terminal también muestra la IP de ese momento como respaldo, y la
+actualiza sola si el Mac se cambia de red.
+
+Si el nombre `.local` no abre en alguna red, usa `npm run mac:ip`: toma la IP actual y, si el Mac
+cambia de red, reinicia Expo solo con la IP nueva para que el código QR quede al día.
+
 ## Estructura
 
 - `src/app/` pantallas (Expo Router). `(tabs)/` son las 5 pestañas.
