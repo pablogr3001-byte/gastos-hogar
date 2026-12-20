@@ -111,7 +111,7 @@ export default function MovementsScreen() {
         renderItem={({ item }) => <ExpenseRow e={item} />}
         ListEmptyComponent={<Empty icon="search" text="No hay gastos con estos filtros." />}
       />
-      <AddButton />
+      <AddButton categoryId={categoryId} />
     </View>
   );
 }

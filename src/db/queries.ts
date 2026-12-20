@@ -253,6 +253,67 @@ export async function lastCategoryForMerchant(db: SQLiteDatabase, merchant: stri
   return r?.category_id ?? null;
 }
 
+/** Último gasto de una cuenta fija (o, si no hay, de su categoría), para completar el formulario. */
+export async function lastExpenseFor(
+  db: SQLiteDatabase,
+  opts: { billId?: number; categoryId?: number },
+): Promise<Expense | null> {
+  if (opts.billId) {
+    const e = await db.getFirstAsync<Expense>(
+      'SELECT * FROM expenses WHERE bill_id = ? ORDER BY date DESC, id DESC LIMIT 1',
+      opts.billId,
+    );
+    if (e) return e;
+  }
+  if (opts.categoryId) {
+    return db.getFirstAsync<Expense>(
+      'SELECT * FROM expenses WHERE category_id = ? ORDER BY date DESC, id DESC LIMIT 1',
+      opts.categoryId,
+    );
+  }
+  return null;
+}
+
+// ---------- Cuentas que llegan por correo ----------
+
+export type BillNotice = {
+  id: number;
+  bill_id: number | null;
+  category_id: number | null;
+  issuer: string | null;
+  subject: string | null;
+  amount: number | null;
+  due_date: string | null;
+  received_at: string;
+  expense_id: number | null;
+};
+
+/** Aviso de cobro más reciente de una cuenta que todavía no se ha pagado. */
+export function getBillNotice(db: SQLiteDatabase, billId: number) {
+  return db.getFirstAsync<BillNotice>(
+    `SELECT n.* FROM bill_notices n
+     WHERE n.bill_id = ? AND n.expense_id IS NULL
+       AND n.received_at >= date('now', '-60 days')
+       AND NOT EXISTS (SELECT 1 FROM expenses e WHERE e.bill_id = n.bill_id AND e.date >= substr(n.received_at, 1, 10))
+     ORDER BY n.received_at DESC LIMIT 1`,
+    billId,
+  );
+}
+
+/** Avisos sin pagar de todas las cuentas, por cuenta. */
+export async function pendingNotices(db: SQLiteDatabase): Promise<Map<number, BillNotice>> {
+  const rows = await db.getAllAsync<BillNotice>(
+    `SELECT n.* FROM bill_notices n
+     WHERE n.bill_id IS NOT NULL AND n.expense_id IS NULL
+       AND n.received_at >= date('now', '-60 days')
+       AND NOT EXISTS (SELECT 1 FROM expenses e WHERE e.bill_id = n.bill_id AND e.date >= substr(n.received_at, 1, 10))
+     ORDER BY n.received_at ASC`,
+  );
+  const map = new Map<number, BillNotice>();
+  for (const r of rows) map.set(r.bill_id!, r);
+  return map;
+}
+
 // ---------- Resumen del mes ----------
 
 export type CategoryTotal = {

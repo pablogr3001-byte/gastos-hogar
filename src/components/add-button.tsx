@@ -7,10 +7,12 @@ import { Tap } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Botones flotantes: escanear boleta y "+" para registrar un gasto nuevo. */
-export function AddButton() {
+export function AddButton({ categoryId }: { categoryId?: number } = {}) {
   const t = useTheme();
+  const newExpense = () =>
+    categoryId ? router.push({ pathname: '/gasto', params: { categoryId: String(categoryId) } }) : router.push('/gasto');
   const scan = () => {
-    router.push('/gasto');
+    newExpense();
     router.push('/escanear');
   };
   return (
@@ -24,7 +26,7 @@ export function AddButton() {
     </Tap>
     <Tap
       accessibilityLabel="Nuevo gasto"
-      onPress={() => router.push('/gasto')}
+      onPress={newExpense}
       pressedScale={0.88}
       style={[styles.fab, { backgroundColor: t.primary }]}>
       <Ionicons name="add" size={32} color={t.primaryText} />

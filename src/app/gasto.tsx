@@ -15,6 +15,8 @@ import {
   findDuplicateReceipt,
   getMerchant,
   lastCategoryForMerchant,
+  lastExpenseFor,
+  getBillNotice,
   getBill,
   getExpense,
   getExpenseItems,
@@ -47,6 +49,7 @@ export default function ExpenseScreen() {
   const [payment, setPayment] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [items, setItems] = useState<ExpenseItem[]>([]);
+  const [prefill, setPrefill] = useState<string | null>(null);
   const [receiptUri, setReceiptUri] = useState<string | null>(null);
   const [rut, setRut] = useState<string | null>(null);
   const [folio, setFolio] = useState<string | null>(null);
@@ -77,9 +80,23 @@ export default function ExpenseScreen() {
       } else if (billId) {
         const b = await getBill(db, Number(billId));
         if (b) {
+          // Se completa con lo que se sabe: el aviso que llegó por correo, el último pago o el monto aproximado.
+          const last = await lastExpenseFor(db, { billId: b.id, categoryId: b.category_id });
+          const notice = await getBillNotice(db, b.id);
           setCategoryId(b.category_id);
-          setMerchant(b.name);
-          if (b.amount_estimate) setAmount(String(b.amount_estimate));
+          setMerchant(last?.merchant || b.name);
+          if (last?.payment_method) setPayment(last.payment_method);
+          const value = notice?.amount ?? last?.amount ?? b.amount_estimate;
+          if (value) setAmount(String(value));
+          setPrefill(
+            notice
+              ? `Monto de la cuenta que llegó por correo${notice.due_date ? `, vence el ${formatDate(notice.due_date)}` : ''}.`
+              : last
+                ? `Datos de tu último pago (${formatDate(last.date)}). Cambia lo que sea distinto.`
+                : b.amount_estimate
+                  ? 'Monto aproximado de la cuenta. Cámbialo por el de la boleta.'
+                  : null,
+          );
         }
       } else if (installmentId) {
         const i = await getInstallment(db, Number(installmentId));
@@ -94,9 +111,17 @@ export default function ExpenseScreen() {
           setPayment('Crédito');
           setNote(`${i.name}: cuota ${(paid?.n ?? 0) + 1} de ${i.total_count}`);
         }
+      } else if (presetCategory) {
+        const last = await lastExpenseFor(db, { categoryId: Number(presetCategory) });
+        if (last) {
+          setAmount(String(last.amount));
+          setMerchant(last.merchant ?? '');
+          if (last.payment_method) setPayment(last.payment_method);
+          setPrefill(`Datos de tu último gasto en esta categoría (${formatDate(last.date)}). Cambia lo que sea distinto.`);
+        }
       }
     })();
-  }, [db, editingId, billId, installmentId]);
+  }, [db, editingId, billId, installmentId, presetCategory]);
 
   /** Sugiere categoría: primero por RUT, luego por gastos anteriores, luego por palabras clave. */
   const suggestCategory = useCallback(
@@ -260,6 +285,12 @@ export default function ExpenseScreen() {
         style={{ fontSize: 28, fontWeight: '700', borderWidth: 1, borderColor: t.border, borderRadius: 10, padding: 12, color: t.text, backgroundColor: t.card }}
       />
       {amount !== '' && !isNaN(parseCLP(amount)) && <T variant="caption">{formatCLP(parseCLP(amount))}</T>}
+      {prefill && (
+        <Row style={{ backgroundColor: t.primary + '14', borderRadius: 10, padding: 10 }}>
+          <Ionicons name="sparkles-outline" size={18} color={t.primary} />
+          <T variant="caption" style={{ flex: 1, color: t.text }}>{prefill}</T>
+        </Row>
+      )}
 
       <CategoryPicker categories={visibleCategories} value={categoryId} onChange={setCategoryId} />
 

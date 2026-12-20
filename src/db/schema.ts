@@ -159,6 +159,23 @@ const MIGRATIONS: string[] = [
   UPDATE categories SET icon = '📦' WHERE name = 'Otros';
   UPDATE categories SET icon = '🏷️' WHERE icon = 'pricetag';
   `,
+  // Versión 8: cuentas que llegan por correo (monto y vencimiento leídos del aviso)
+  `
+  CREATE TABLE bill_notices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    message_key TEXT UNIQUE,
+    bill_id INTEGER REFERENCES bills(id) ON DELETE SET NULL,
+    category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    issuer TEXT,
+    subject TEXT,
+    amount INTEGER,
+    due_date TEXT,
+    received_at TEXT NOT NULL,
+    expense_id INTEGER REFERENCES expenses(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX bill_notices_bill ON bill_notices(bill_id, received_at);
+  `,
 ];
 
 /** Crea o actualiza la base de datos. Se ejecuta al abrir la app. */

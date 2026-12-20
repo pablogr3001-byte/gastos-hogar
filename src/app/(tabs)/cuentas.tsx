@@ -11,10 +11,11 @@ import {
   listInstallmentStatus,
   monthCommitments,
   MonthCommitments,
+  pendingNotices,
   totalsByCategory,
 } from '@/db/queries';
 import { useTheme } from '@/hooks/use-theme';
-import { formatCLP, monthKey } from '@/lib/format';
+import { formatCLP, formatDate, monthKey } from '@/lib/format';
 
 type Tone = 'ok' | 'warn' | 'danger' | 'muted';
 type Filter = 'todos' | 'pendientes' | 'pagados' | 'diario';
@@ -60,13 +61,19 @@ export default function BillsScreen() {
       if (revision < 0) return; // se vuelve a cargar cuando llegan datos de otro navegador
       let alive = true;
       (async () => {
-        const [cats, catTotals, bills, inst, tot] = await Promise.all([
+        const [cats, catTotals, bills, inst, tot, notices, lastPaid] = await Promise.all([
           listCategories(db),
           totalsByCategory(db, month),
           listBillStatus(db, month),
           listInstallmentStatus(db, month),
           monthCommitments(db, month),
+          pendingNotices(db),
+          db.getAllAsync<{ bill_id: number; amount: number }>(
+            `SELECT bill_id, amount FROM expenses e
+             WHERE bill_id IS NOT NULL AND id = (SELECT id FROM expenses WHERE bill_id = e.bill_id ORDER BY date DESC, id DESC LIMIT 1)`,
+          ),
         ]);
+        const lastPaidOf = new Map(lastPaid.map((r) => [r.bill_id, r.amount]));
         const now = new Date();
         const current = monthKey(now);
         const isPast = month < current;
@@ -83,14 +90,23 @@ export default function BillsScreen() {
           covered.add(b.category_id);
           const paid = b.paid_amount !== null;
           const overdue = !paid && late(b.due_day);
+          const notice = !paid && isCurrent ? notices.get(b.id) : undefined;
           list.push({
             key: `b${b.id}`,
             kind: 'bill',
             name: b.name,
             icon: b.category_icon,
             color: b.category_color,
-            amount: paid ? (b.paid_amount ?? 0) : (b.amount_estimate ?? 0),
-            status: paid ? 'Pagada ✓' : overdue ? `Vencida (día ${b.due_day})` : `Vence el día ${b.due_day}`,
+            amount: paid
+              ? (b.paid_amount ?? 0)
+              : (notice?.amount ?? lastPaidOf.get(b.id) ?? b.amount_estimate ?? 0),
+            status: paid
+              ? 'Pagada ✓'
+              : notice
+                ? `📩 Llegó${notice.due_date ? ` · vence ${formatDate(notice.due_date).slice(0, 5)}` : ''}`
+                : overdue
+                  ? `Vencida (día ${b.due_day})`
+                  : `Vence el día ${b.due_day}`,
             tone: paid ? 'ok' : overdue ? 'danger' : 'warn',
             pending: !paid,
             paid,
@@ -152,7 +168,11 @@ export default function BillsScreen() {
             paid: total > 0,
             daily,
             sort: sortOf.get(c.id) ?? 999,
-            open: () => router.push({ pathname: '/gasto', params: { categoryId: String(c.id) } }),
+            // Si ya hay gastos este mes, se muestran; si no, se abre un gasto nuevo con los datos del último.
+            open: () =>
+              total > 0
+                ? router.push({ pathname: '/movimientos', params: { categoryId: String(c.id), month } })
+                : router.push({ pathname: '/gasto', params: { categoryId: String(c.id) } }),
           });
         }
 
