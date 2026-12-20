@@ -10,10 +10,14 @@
 // En los dos casos revisa la red cada pocos segundos y, si la IP cambia, muestra las
 // direcciones nuevas en la terminal.
 const { spawn, execFileSync } = require('child_process');
+const net = require('net');
 const os = require('os');
 const path = require('path');
 
-const PORT = Number(process.env.PORT) || 8081;
+// 8082 y no el 8081 de siempre, porque en el Mac de Pablo el 8081 lo usa otra app (Tareas HGC).
+// Así el enlace queda fijo: exp://<nombre-del-mac>.local:8082
+const DEFAULT_PORT = Number(process.env.PORT) || 8082;
+let PORT = DEFAULT_PORT;
 const CHECK_EVERY_MS = 5000;
 const useIp = process.argv.includes('--ip');
 const extraArgs = process.argv.slice(2).filter((a) => a !== '--ip');
@@ -117,9 +121,29 @@ function stop() {
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
 
-let lastIp = currentIp();
-banner(lastIp);
-startExpo(lastIp);
+/** true si nadie más está usando ese puerto en el Mac. */
+function portIsFree(port) {
+  return new Promise((resolve) => {
+    const srv = net.createServer();
+    srv.once('error', () => resolve(false));
+    srv.once('listening', () => srv.close(() => resolve(true)));
+    srv.listen(port);
+  });
+}
+
+let lastIp = null;
+
+async function main() {
+  while (!(await portIsFree(PORT))) PORT += 1;
+  if (PORT !== DEFAULT_PORT) {
+    console.log(`\n» El puerto ${DEFAULT_PORT} lo está usando otra app; esta vez se usa el ${PORT}.`);
+    console.log('  Ojo: el enlace cambia mientras esa otra app siga abierta.');
+  }
+  lastIp = currentIp();
+  banner(lastIp);
+  startExpo(lastIp);
+}
+main();
 
 setInterval(() => {
   const ip = currentIp();
