@@ -43,6 +43,8 @@
   },
   "scripts": {
     "start": "expo start",
+    "mac": "node scripts/servidor-mac.js",
+    "mac:ip": "node scripts/servidor-mac.js --ip",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
